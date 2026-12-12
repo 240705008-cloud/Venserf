@@ -45,7 +45,7 @@ Vite meneruskan request `/api` ke Express di `http://localhost:3001`. Cek status
 
 `render.yaml` menyiapkan Express API di Render. Buat Blueprint dari repository, lalu isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` saat diminta. Render memberi URL backend setelah service dibuat.
 
-Di Vercel, atur **Root Directory** ke `frontend` dan redeploy. Tambahkan environment variables:
+Di Vercel, atur **Root Directory** ke `.` (root repository) dan redeploy. `vercel.json` akan membangun folder `frontend` sebagai situs statis; Express tidak dijalankan sebagai Vercel Function. Tambahkan environment variables:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`

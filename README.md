@@ -40,6 +40,6 @@ Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daf
 
 ## Deploy ke Vercel + Render
 
-Render membaca `render.yaml` untuk membuat API. Di Vercel, atur **Root Directory** ke `frontend`, lalu isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` dengan URL service Render (tanpa `/api`), kemudian redeploy.
+Render membaca `render.yaml` untuk membuat API. Di Vercel, atur **Root Directory** ke `.` (root repository), agar `vercel.json` membangun frontend sebagai situs statis dan tidak menjalankan Express sebagai Vercel Function. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` dengan URL service Render (tanpa `/api`), kemudian redeploy.
 
 > **Keamanan:** jalankan kedua migrasi secara berurutan. Migrasi awal memiliki policy latihan yang terbuka; migrasi kedua menggantinya dengan RLS berbasis akun. Jangan gunakan database hanya dengan migrasi awal. Jangan pernah memasukkan `service_role` key ke frontend.
