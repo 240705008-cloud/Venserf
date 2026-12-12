@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Akun Venserf</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body class="admin-page">
+    <header class="navbar">
+      <a class="brand" href="/"><span class="brand-mark">V</span><span>venserf</span></a>
+      <a class="view-all" href="/">← Kembali ke beranda</a>
+    </header>
+    <main class="account-main">
+      <section class="account-card">
+        <span class="section-kicker">SELAMAT DATANG DI VENSERF</span>
+        <h1>Akun Venserf</h1>
+        <div class="account-tabs">
+          <a href="#login" id="loginTab">Masuk</a>
+          <a href="#signup" id="signupTab">Daftar</a>
+        </div>
+        <form id="loginForm" class="account-form">
+          <label>Email<input type="email" name="email" autocomplete="email" required /></label>
+          <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required minlength="8" /></label>
+          <button class="primary-button" type="submit">Masuk</button>
+        </form>
+        <form id="signupForm" class="account-form" hidden>
+          <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" /></label>
+          <label>Email<input type="email" name="email" autocomplete="email" required /></label>
+          <label>Kata sandi<input type="password" name="password" autocomplete="new-password" required minlength="8" /></label>
+          <label>Jenis akun
+            <select name="role" required>
+              <option value="customer">Pelanggan</option>
+              <option value="vendor">Penyedia jasa / Vendor</option>
+            </select>
+          </label>
+          <button class="primary-button" type="submit">Buat akun</button>
+        </form>
+        <p id="accountStatus" class="form-status" role="status"></p>
+        <button id="signOutButton" class="text-button" type="button" hidden>Keluar dari akun</button>
+      </section>
+      <section id="myBookings" class="account-card account-bookings" hidden>
+        <h2>Pesanan saya</h2>
+        <div id="myBookingList" class="admin-vendor-list"></div>
+      </section>
+      <section id="myQuotes" class="account-card account-bookings" hidden>
+        <h2>Penawaran RFQ</h2>
+        <div id="myQuoteList" class="admin-vendor-list"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/account.js"></script>
+  </body>
+</html>

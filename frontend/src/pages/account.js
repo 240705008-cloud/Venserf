@@ -1,0 +1,175 @@
+import { getCurrentProfile, signIn, signOut, signUp } from "../services/auth.js";
+import {
+  acceptQuotation,
+  getMyOrders,
+  getMyQuotations,
+} from "../services/marketplace.js";
+
+const loginForm = document.querySelector("#loginForm");
+const signupForm = document.querySelector("#signupForm");
+const status = document.querySelector("#accountStatus");
+const signOutButton = document.querySelector("#signOutButton");
+const bookingsSection = document.querySelector("#myBookings");
+const bookingList = document.querySelector("#myBookingList");
+const quotesSection = document.querySelector("#myQuotes");
+const quoteList = document.querySelector("#myQuoteList");
+
+function showTab() {
+  const signup = window.location.hash === "#signup";
+  loginForm.hidden = signup;
+  signupForm.hidden = !signup;
+  document.querySelector("#loginTab").classList.toggle("active", !signup);
+  document.querySelector("#signupTab").classList.toggle("active", signup);
+  status.textContent = "";
+}
+
+function setBusy(form, busy) {
+  form.querySelector('button[type="submit"]').disabled = busy;
+}
+
+async function redirectForRole() {
+  const profile = await getCurrentProfile();
+  window.location.href = profile?.role === "vendor" ? "/vendor.html" : "/";
+}
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setBusy(loginForm, true);
+  status.textContent = "Sedang masuk...";
+  try {
+    const data = new FormData(loginForm);
+    await signIn(data.get("email"), data.get("password"));
+    await redirectForRole();
+  } catch (error) {
+    status.textContent = `Gagal masuk: ${error.message}`;
+  } finally {
+    setBusy(loginForm, false);
+  }
+});
+
+signupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setBusy(signupForm, true);
+  status.textContent = "Membuat akun...";
+  try {
+    const data = new FormData(signupForm);
+    const result = await signUp({
+      fullName: String(data.get("full_name")).trim(),
+      email: data.get("email"),
+      password: data.get("password"),
+      role: data.get("role"),
+    });
+    if (result.session) {
+      await redirectForRole();
+    } else {
+      window.location.hash = "#login";
+      showTab();
+      status.textContent = "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
+    }
+  } catch (error) {
+    status.textContent = `Gagal membuat akun: ${error.message}`;
+  } finally {
+    setBusy(signupForm, false);
+  }
+});
+
+signOutButton.addEventListener("click", async () => {
+  try {
+    await signOut();
+    window.location.reload();
+  } catch (error) {
+    status.textContent = `Gagal keluar: ${error.message}`;
+  }
+});
+
+window.addEventListener("hashchange", showTab);
+if (new URLSearchParams(window.location.search).get("role") === "vendor") {
+  signupForm.elements.role.value = "vendor";
+}
+showTab();
+getCurrentProfile()
+  .then(async (profile) => {
+    if (!profile) return;
+    status.textContent = `Anda masuk sebagai ${profile.full_name} (${profile.role}).`;
+    signOutButton.hidden = false;
+    if (profile.role === "vendor") {
+      const vendorLink = document.createElement("a");
+      vendorLink.href = "/vendor.html";
+      vendorLink.className = "dark-button";
+      vendorLink.textContent = "Buka dashboard vendor →";
+      status.after(vendorLink);
+      return;
+    }
+
+    bookingsSection.hidden = false;
+    quotesSection.hidden = false;
+    await Promise.all([loadOrders(profile.id), loadQuotes(profile.id)]);
+  })
+  .catch((error) => {
+    status.textContent = `Supabase: ${error.message}`;
+  });
+
+async function loadOrders(customerId) {
+  const orders = await getMyOrders(customerId);
+  bookingList.replaceChildren();
+  if (!orders.length) {
+    bookingList.textContent = "Belum ada pesanan.";
+    return;
+  }
+  for (const order of orders) {
+    const row = document.createElement("article");
+    row.className = "admin-vendor-row";
+    const details = document.createElement("div");
+    const services = order.order_items.map((item) => `${item.services.name} × ${item.quantity}`).join(", ");
+    const title = document.createElement("h3");
+    title.textContent = order.event_name;
+    const detail = document.createElement("p");
+    detail.textContent = `${order.event_date} · ${order.location} · ${order.status}`;
+    const serviceDetail = document.createElement("p");
+    serviceDetail.textContent = services;
+    details.append(title, detail, serviceDetail);
+    row.append(details);
+    bookingList.append(row);
+  }
+}
+
+async function loadQuotes(customerId) {
+  const quotes = await getMyQuotations(customerId);
+  quoteList.replaceChildren();
+  if (!quotes.length) {
+    quoteList.textContent = "Belum ada penawaran untuk RFQ Anda.";
+    return;
+  }
+  for (const quote of quotes) {
+    const row = document.createElement("article");
+    row.className = "admin-vendor-row";
+    const details = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = quote.rfqs.title;
+    const vendor = document.createElement("p");
+    vendor.textContent = `${quote.vendors.name} · ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(quote.amount)} · ${quote.status}`;
+    const brief = document.createElement("p");
+    brief.textContent = quote.brief;
+    details.append(title, vendor, brief);
+    row.append(details);
+    if (quote.status === "sent") {
+      const accept = document.createElement("button");
+      accept.type = "button";
+      accept.className = "primary-button";
+      accept.textContent = "Terima penawaran";
+      accept.addEventListener("click", async () => {
+        accept.disabled = true;
+        try {
+          await acceptQuotation(quote.id);
+          status.textContent = "Penawaran diterima.";
+          await loadQuotes(customerId);
+        } catch (error) {
+          status.textContent = `Gagal menerima penawaran: ${error.message}`;
+          accept.disabled = false;
+        }
+      });
+      row.append(accept);
+    }
+    quoteList.append(row);
+  }
+}

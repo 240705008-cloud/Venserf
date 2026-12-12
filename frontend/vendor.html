@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard Vendor — Venserf</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body class="admin-page">
+    <header class="navbar">
+      <a class="brand" href="/"><span class="brand-mark">V</span><span>venserf</span></a>
+      <div class="admin-actions">
+        <a class="view-all" href="/">Beranda</a>
+        <button id="vendorSignOut" class="text-button" type="button">Keluar</button>
+      </div>
+    </header>
+    <main class="vendor-dashboard">
+      <section class="admin-heading">
+        <span class="section-kicker">RUANG KERJA MITRA</span>
+        <h1 id="vendorGreeting">Dashboard Vendor</h1>
+        <p>Kelola profil, layanan, jadwal, permintaan booking, dan RFQ.</p>
+        <p id="vendorStatus" class="form-status" role="status"></p>
+      </section>
+      <section class="admin-panel">
+        <h2>Profil vendor</h2>
+        <form id="vendorProfileForm" class="admin-form">
+          <label>Nama bisnis/profil<input name="name" required maxlength="120" /></label>
+          <label>Kategori<select name="category_id" id="vendorCategory" required></select></label>
+          <label>Lokasi<input name="location" required maxlength="160" /></label>
+          <label>Telepon<input name="phone" type="tel" maxlength="40" /></label>
+          <label class="admin-full">Deskripsi<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+          <button class="primary-button admin-full" type="submit">Simpan profil</button>
+        </form>
+      </section>
+      <section class="admin-panel">
+        <h2>Layanan &amp; harga</h2>
+        <form id="serviceForm" class="admin-form">
+          <input type="hidden" name="id" />
+          <label>Nama layanan<input name="name" required maxlength="140" /></label>
+          <label>Harga<input name="price" type="number" min="0" required /></label>
+          <label>Satuan harga<input name="price_unit" required maxlength="30" placeholder="paket / porsi / sesi" /></label>
+          <label>Minimum pesanan<input name="minimum_order" type="number" min="1" value="1" required /></label>
+          <label class="admin-full">Deskripsi<textarea name="description" rows="2"></textarea></label>
+          <div class="admin-actions admin-full">
+            <button class="primary-button" type="submit">Simpan layanan</button>
+            <button class="text-button" id="cancelServiceEdit" type="button" hidden>Batal</button>
+          </div>
+        </form>
+        <div id="serviceList" class="admin-vendor-list"></div>
+      </section>
+      <section class="admin-panel">
+        <h2>Kalender ketersediaan</h2>
+        <form id="slotForm" class="admin-form">
+          <label>Layanan<select name="service_id" id="slotService" required></select></label>
+          <label>Mulai<input name="start_at" type="datetime-local" required /></label>
+          <label>Selesai<input name="end_at" type="datetime-local" required /></label>
+          <button class="primary-button" type="submit">Tambah slot</button>
+        </form>
+        <div id="slotList" class="admin-vendor-list"></div>
+      </section>
+      <section class="admin-panel">
+        <h2>Permintaan pemesanan</h2>
+        <div id="bookingInbox" class="admin-vendor-list">Memuat...</div>
+      </section>
+      <section class="admin-panel">
+        <h2>Permintaan penawaran (RFQ)</h2>
+        <div id="rfqInbox" class="admin-vendor-list">Memuat...</div>
+      </section>
+    </main>
+    <script type="module" src="/src/pages/vendor-portal.js"></script>
+  </body>
+</html>
