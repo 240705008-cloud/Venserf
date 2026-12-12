@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApp } from "../src/app.js";
+import { getDataOrThrow } from "../src/lib/supabase.js";
 
 async function withServer(run) {
   const server = createApp().listen(0);
@@ -18,6 +19,7 @@ test("health endpoint reports server and configuration status", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/health`);
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.deepEqual(await response.json(), {
       status: "ok",
       supabaseConfigured: Boolean(
@@ -45,4 +47,27 @@ test("unknown API endpoints return a JSON 404", async () => {
       error: "Endpoint API tidak ditemukan.",
     });
   });
+});
+
+test("API rate limit returns 429 after the allowed request count", async () => {
+  await withServer(async (baseUrl) => {
+    let response;
+    for (let request = 0; request < 121; request += 1) {
+      response = await fetch(`${baseUrl}/api/health`);
+    }
+    assert.equal(response.status, 429);
+    assert.deepEqual(await response.json(), {
+      error: "Terlalu banyak permintaan. Silakan coba lagi sebentar.",
+    });
+  });
+});
+
+test("database errors are logged by code without leaking details to clients", () => {
+  assert.throws(
+    () => getDataOrThrow({
+      data: null,
+      error: { code: "42501", message: "private schema detail" },
+    }),
+    (error) => error.status === 403 && !error.message.includes("private schema detail"),
+  );
 });

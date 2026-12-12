@@ -1,4 +1,6 @@
 import express from "express";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import apiRouter from "./routes/api.js";
@@ -9,6 +11,21 @@ const frontendDist = fileURLToPath(new URL("../../frontend/dist/", import.meta.u
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  const proxyHops = Number(process.env.TRUST_PROXY_HOPS);
+  if (Number.isInteger(proxyHops) && proxyHops > 0) {
+    app.set("trust proxy", proxyHops);
+  }
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  }));
+  app.use("/api", rateLimit({
+    windowMs: 60 * 1000,
+    limit: 120,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Terlalu banyak permintaan. Silakan coba lagi sebentar." },
+  }));
   app.use(express.json({ limit: "64kb" }));
   app.use("/api", apiRouter);
   app.use("/api", (_req, res) => {

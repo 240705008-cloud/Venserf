@@ -36,14 +36,22 @@ export function createSupabaseClient(accessToken) {
 
 export function getDataOrThrow(result) {
   if (result.error) {
-    const status = result.error.code === "42501"
-      ? 403
-      : result.error.code === "23505"
-        ? 409
-        : result.error.code === "23503"
-          ? 409
-          : 400;
-    throw new ApiError(status, result.error.message);
+    const code = result.error.code ?? "unknown";
+    console.error("Supabase query failed:", code);
+
+    if (code === "42501") {
+      throw new ApiError(403, "Anda tidak memiliki izin untuk melakukan tindakan ini.");
+    }
+    if (code === "PGRST116") {
+      throw new ApiError(404, "Data tidak ditemukan.");
+    }
+    if (code === "23505" || code === "23503") {
+      throw new ApiError(409, "Operasi bertentangan dengan data yang sudah ada.");
+    }
+    if (code.startsWith("22") || code === "23514" || code === "23502") {
+      throw new ApiError(400, "Data yang dikirim tidak valid.");
+    }
+    throw new ApiError(502, "Database tidak dapat memproses permintaan.");
   }
   return result.data;
 }
