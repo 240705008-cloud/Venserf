@@ -1,9 +1,44 @@
 # Backend Venserf
 
-Backend Venserf menggunakan Supabase sebagai managed backend: PostgreSQL, REST API, dan Row Level Security. Frontend mengakses API Supabase menggunakan publishable key; tidak ada server Node.js terpisah pada MVP ini.
+Backend API menggunakan Node.js dan Express. Frontend memanggil API `/api`; backend memvalidasi access token Supabase pada setiap endpoint privat, lalu mengakses PostgreSQL dengan token pengguna agar Row Level Security tetap diterapkan. `service_role` tidak digunakan.
 
-Migrasi database berada di `../database/migrations`. Jika kelak ada proses server-side, letakkan Supabase Edge Functions di folder ini dan simpan secret hanya di environment server, jangan di bundle frontend.
+## Konfigurasi
 
-Jalankan migrasi awal di `../database/migrations/20261213000000_initial_schema.sql`, lalu migrasi fitur di `../database/migrations/20261213010000_marketplace_features.sql`. Migrasi kedua menambahkan profil autentikasi, kepemilikan vendor, pemesanan atomik, penawaran, dan policy RLS berbasis pengguna.
+1. Salin `.env.example` menjadi `.env` di folder `backend/`.
+2. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari proyek Supabase. Gunakan publishable/anon key, bukan secret atau `service_role`.
+3. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` di `frontend/.env.local` untuk proses autentikasi browser.
+4. Jalankan kedua migrasi pada `../database/migrations` secara berurutan.
 
-**Peringatan:** migrasi awal membuka akses latihan untuk role `anon`; migrasi kedua mencabut akses tulis tersebut. Pastikan kedua migrasi dijalankan berurutan sebelum memakai fitur akun dan marketplace.
+## Menjalankan lokal
+
+Pasang dependencies sekali dari masing-masing folder:
+
+```powershell
+cd backend
+npm install
+```
+
+```powershell
+cd frontend
+npm install
+```
+
+Jalankan backend di terminal pertama:
+
+```powershell
+cd backend
+npm run dev
+```
+
+Jalankan frontend di terminal kedua:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Vite meneruskan request `/api` ke Express di `http://localhost:3001`. Cek status backend di `/api/health`.
+
+## Production
+
+Build frontend dengan `npm run build` dari folder `frontend/`, lalu jalankan backend dengan `NODE_ENV=production npm start` dari folder `backend/`. Express menyajikan file `frontend/dist` dan API pada origin yang sama. Atur environment variables backend di layanan hosting; jangan commit file `.env`.

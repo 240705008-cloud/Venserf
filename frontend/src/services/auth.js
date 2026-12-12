@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase.js";
+import { apiRequest } from "../lib/api.js";
 
 function getClient() {
   if (!supabase) {
@@ -13,14 +14,7 @@ export async function getCurrentProfile() {
   if (sessionError) throw sessionError;
   if (!sessionData.session) return null;
 
-  const { data: profile, error } = await client
-    .from("profiles")
-    .select("id, full_name, role")
-    .eq("id", sessionData.session.user.id)
-    .single();
-
-  if (error) throw error;
-  return { ...profile, email: sessionData.session.user.email };
+  return apiRequest("/auth/me");
 }
 
 export async function signUp({ fullName, email, password, role }) {
