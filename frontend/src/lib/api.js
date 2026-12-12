@@ -1,5 +1,7 @@
 import { supabase } from "./supabase.js";
 
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
 export async function apiRequest(path, { method = "GET", body } = {}) {
   if (!supabase) {
     throw new Error(
@@ -16,7 +18,7 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
     headers.Authorization = `Bearer ${data.session.access_token}`;
   }
 
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(`${apiBaseUrl}/api${path}`, {
     method,
     headers,
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

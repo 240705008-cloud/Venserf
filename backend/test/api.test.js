@@ -71,3 +71,27 @@ test("database errors are logged by code without leaking details to clients", ()
     (error) => error.status === 403 && !error.message.includes("private schema detail"),
   );
 });
+
+test("CORS allows the configured Vercel origin and rejects other origins", async () => {
+  const previousOrigins = process.env.FRONTEND_ORIGINS;
+  process.env.FRONTEND_ORIGINS = "https://venserf.vercel.app";
+  try {
+    await withServer(async (baseUrl) => {
+      const allowed = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://venserf.vercel.app" },
+      });
+      assert.equal(
+        allowed.headers.get("access-control-allow-origin"),
+        "https://venserf.vercel.app",
+      );
+
+      const rejected = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://other.example" },
+      });
+      assert.equal(rejected.headers.get("access-control-allow-origin"), null);
+    });
+  } finally {
+    if (previousOrigins === undefined) delete process.env.FRONTEND_ORIGINS;
+    else process.env.FRONTEND_ORIGINS = previousOrigins;
+  }
+});

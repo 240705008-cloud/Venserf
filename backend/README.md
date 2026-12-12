@@ -41,6 +41,14 @@ npm run dev
 
 Vite meneruskan request `/api` ke Express di `http://localhost:3001`. Cek status backend di `/api/health`.
 
-## Production
+## Deployment Vercel + Render
 
-Build frontend dengan `npm run build` dari folder `frontend/`, lalu jalankan backend dengan `NODE_ENV=production npm start` dari folder `backend/`. Express menyajikan file `frontend/dist` dan API pada origin yang sama. Atur environment variables backend di layanan hosting; jangan commit file `.env`.
+`render.yaml` menyiapkan Express API di Render. Buat Blueprint dari repository, lalu isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` saat diminta. Render memberi URL backend setelah service dibuat.
+
+Di Vercel, atur **Root Directory** ke `frontend` dan redeploy. Tambahkan environment variables:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_API_BASE_URL` dengan URL Render, tanpa `/api` di akhir
+
+Jika URL Render berubah, perbarui `VITE_API_BASE_URL` di Vercel dan redeploy frontend. Jangan commit file `.env`.

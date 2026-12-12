@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { existsSync } from "node:fs";
@@ -11,10 +12,24 @@ const frontendDist = fileURLToPath(new URL("../../frontend/dist/", import.meta.u
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  const allowedOrigins = new Set(
+    (process.env.FRONTEND_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
   const proxyHops = Number(process.env.TRUST_PROXY_HOPS);
   if (Number.isInteger(proxyHops) && proxyHops > 0) {
     app.set("trust proxy", proxyHops);
   }
+  app.use("/api", cors({
+    origin(origin, callback) {
+      callback(null, !origin || allowedOrigins.has(origin));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
+    maxAge: 600,
+  }));
   app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
