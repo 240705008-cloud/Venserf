@@ -85,7 +85,7 @@ router.get("/vendors", asyncRoute(async (_req, res) => {
   const client = createSupabaseClient();
   const result = await client
     .from("vendors")
-    .select("id, name, location, description, is_verified, service_categories(name), services!inner(id, name, price, price_unit, minimum_order, image_url, is_active), reviews(rating)")
+    .select("id, name, category_id, location, description, is_verified, service_categories(name), services!inner(id, name, price, price_unit, minimum_order, image_url, is_active), reviews(rating)")
     .eq("is_active", true)
     .eq("services.is_active", true)
     .order("name");
@@ -140,6 +140,17 @@ protectedRouter.post("/bookings", requireAuth, requireRole("customer"), asyncRou
     slot_id: requirePositiveInteger(item.slotId, "ID slot"),
     quantity: requirePositiveInteger(item.quantity, "Jumlah layanan"),
   }));
+  if (input.vendorNotes !== undefined && !Array.isArray(input.vendorNotes)) {
+    throw new ApiError(400, "Catatan vendor harus berupa daftar.");
+  }
+  const vendorNotes = (input.vendorNotes ?? []).map((vendorNote) => ({
+    vendor_id: requirePositiveInteger(vendorNote.vendorId, "ID vendor"),
+    note: requireText(vendorNote.note, "Catatan vendor", 500),
+  }));
+  const uniqueVendorIds = new Set(vendorNotes.map((vendorNote) => vendorNote.vendor_id));
+  if (uniqueVendorIds.size !== vendorNotes.length) {
+    throw new ApiError(400, "Catatan vendor tidak boleh duplikat.");
+  }
   const eventTime = input.event?.time || null;
   if (eventTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(eventTime)) {
     throw new ApiError(400, "Waktu acara tidak valid.");
@@ -157,6 +168,7 @@ protectedRouter.post("/bookings", requireAuth, requireRole("customer"), asyncRou
       ? requireText(input.event.customerPhone, "Nomor telepon", 40)
       : null,
     p_items: items,
+    p_vendor_notes: vendorNotes,
   });
   res.status(201).json({ orderId: getDataOrThrow(result) });
 }));
@@ -281,6 +293,24 @@ protectedRouter.put("/vendor/services/:id", requireAuth, requireRole("vendor"), 
     .eq("id", serviceId)
     .eq("vendor_id", vendor.id)
     .select("id")
+    .maybeSingle();
+  const data = getDataOrThrow(result);
+  if (!data) throw new ApiError(404, "Layanan tidak ditemukan.");
+  res.json(data);
+}));
+
+protectedRouter.patch("/vendor/services/:id/status", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const vendor = await requireVendor(req);
+  const serviceId = requirePositiveInteger(req.params.id, "ID layanan");
+  if (typeof req.body?.is_active !== "boolean") {
+    throw new ApiError(400, "Status layanan harus berupa true atau false.");
+  }
+  const result = await req.supabase
+    .from("services")
+    .update({ is_active: req.body.is_active })
+    .eq("id", serviceId)
+    .eq("vendor_id", vendor.id)
+    .select("id, is_active")
     .maybeSingle();
   const data = getDataOrThrow(result);
   if (!data) throw new ApiError(404, "Layanan tidak ditemukan.");

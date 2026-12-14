@@ -9,7 +9,7 @@ export async function getSlotsForDate(serviceIds, date) {
   return apiRequest(`/slots?${params}`);
 }
 
-export async function createBooking({ event, items }) {
+export async function createBooking({ event, items, vendorNotes }) {
   const result = await apiRequest("/bookings", {
     method: "POST",
     body: {
@@ -18,6 +18,10 @@ export async function createBooking({ event, items }) {
         serviceId: item.serviceId,
         slotId: item.slotId,
         quantity: item.quantity,
+      })),
+      vendorNotes: vendorNotes.map((vendorNote) => ({
+        vendorId: vendorNote.vendorId,
+        note: vendorNote.note,
       })),
     },
   });
@@ -53,6 +57,13 @@ export async function saveService(serviceId, service) {
 
 export async function deleteService(serviceId) {
   return apiRequest(`/vendor/services/${serviceId}`, { method: "DELETE" });
+}
+
+export async function setServiceStatus(serviceId, isActive) {
+  return apiRequest(`/vendor/services/${serviceId}/status`, {
+    method: "PATCH",
+    body: { is_active: isActive },
+  });
 }
 
 export async function getSlotsForVendor() {

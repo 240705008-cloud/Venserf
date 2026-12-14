@@ -8,6 +8,12 @@ import {
   getServiceCategories,
   getVendorCatalog,
 } from "./services/vendors.js";
+import {
+  getCartCount,
+  getCartTotals,
+  persistCartState,
+  restoreCartState,
+} from "./services/cart.js";
 
 const searchForm = document.querySelector("#eventSearch");
 const toast = document.querySelector("#toast");
@@ -20,41 +26,15 @@ const bookingItems = document.querySelector("#bookingItems");
 const bookingTotal = document.querySelector("#bookingTotal");
 const rfqDialog = document.querySelector("#rfqDialog");
 const rfqForm = document.querySelector("#rfqForm");
-const CART_STORAGE_KEY = "venserf-cart-v1";
+const cartState = restoreCartState();
 let vendors = [];
-let cart = restoreCart();
+let cart = cartState.items;
+let vendorNotes = cartState.vendorNotes;
 let bookingSlots = [];
 let profile = null;
 
-function restoreCart() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? "[]");
-    if (!Array.isArray(saved)) throw new TypeError("Format keranjang tidak valid.");
-    return saved.filter((item) =>
-      item
-      && Number.isSafeInteger(item.serviceId)
-      && typeof item.vendorName === "string"
-      && typeof item.serviceName === "string"
-      && Number.isFinite(item.price)
-      && typeof item.priceUnit === "string"
-      && Number.isSafeInteger(item.minimumOrder)
-      && item.minimumOrder > 0
-      && Number.isSafeInteger(item.quantity)
-      && item.quantity >= item.minimumOrder);
-  } catch (error) {
-    console.error("Keranjang tersimpan tidak dapat dibaca:", error);
-    return [];
-  }
-}
-
 function persistCart() {
-  try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    return true;
-  } catch (error) {
-    console.error("Keranjang tidak dapat disimpan:", error);
-    return false;
-  }
+  return persistCartState(cart, vendorNotes);
 }
 
 const showToast = (message) => {
@@ -80,7 +60,7 @@ function addText(parent, tag, className, text) {
 }
 
 function updateCartCount() {
-  const quantity = cart.reduce((total, item) => total + item.quantity, 0);
+  const quantity = getCartCount(cart);
   document.querySelector("#cartCount").textContent = String(quantity);
   document.querySelector("#openCart").setAttribute(
     "aria-label",
@@ -100,7 +80,10 @@ function addToCart(vendor, service) {
   if (existing) existing.quantity += 1;
   else cart.push({
     serviceId: service.id,
+    vendorId: vendor.id,
     vendorName: vendor.name,
+    categoryId: vendor.category_id,
+    categoryName: vendor.service_categories?.name ?? "Lainnya",
     serviceName: service.name,
     price: service.price,
     priceUnit: service.price_unit,
@@ -248,14 +231,162 @@ function formatDateTime(value) {
   });
 }
 
+function updateCartSummary() {
+  const { categoryTotals, vendorTotals, grandTotal } = getCartTotals(cart);
+  bookingTotal.textContent = cart.length
+    ? `Perkiraan total: ${formatPrice(grandTotal)}`
+    : "";
+
+  bookingItems.querySelectorAll("[data-category-subtotal]").forEach((element) => {
+    const categoryId = Number(element.dataset.categorySubtotal);
+    element.textContent = formatPrice(categoryTotals.get(categoryId) ?? 0);
+  });
+  bookingItems.querySelectorAll("[data-vendor-subtotal]").forEach((element) => {
+    const vendorId = Number(element.dataset.vendorSubtotal);
+    element.textContent = formatPrice(vendorTotals.get(vendorId) ?? 0);
+  });
+}
+
+function renderCartItems() {
+  const categories = new Map();
+  for (const item of cart) {
+    if (!categories.has(item.categoryId)) {
+      categories.set(item.categoryId, {
+        name: item.categoryName,
+        vendors: new Map(),
+      });
+    }
+    const category = categories.get(item.categoryId);
+    if (!category.vendors.has(item.vendorId)) {
+      category.vendors.set(item.vendorId, {
+        name: item.vendorName,
+        items: [],
+      });
+    }
+    category.vendors.get(item.vendorId).items.push(item);
+  }
+
+  let everyServiceHasSlot = true;
+  for (const [categoryId, category] of categories) {
+    const categorySection = document.createElement("section");
+    categorySection.className = "cart-category";
+    const categoryHeader = document.createElement("div");
+    categoryHeader.className = "cart-group-header";
+    addText(categoryHeader, "h3", "", category.name);
+    const categorySubtotal = addText(categoryHeader, "span", "cart-group-total", "");
+    categorySubtotal.dataset.categorySubtotal = String(categoryId);
+    categorySection.append(categoryHeader);
+
+    for (const [vendorId, vendor] of category.vendors) {
+      const vendorSection = document.createElement("section");
+      vendorSection.className = "cart-vendor";
+      const vendorHeader = document.createElement("div");
+      vendorHeader.className = "cart-group-header";
+      addText(vendorHeader, "h4", "", vendor.name);
+      const vendorSubtotal = addText(vendorHeader, "span", "cart-group-total", "");
+      vendorSubtotal.dataset.vendorSubtotal = String(vendorId);
+      vendorSection.append(vendorHeader);
+
+      const noteLabel = document.createElement("label");
+      noteLabel.className = "cart-vendor-note";
+      addText(noteLabel, "span", "", "Catatan khusus untuk vendor");
+      const noteInput = document.createElement("textarea");
+      noteInput.rows = 2;
+      noteInput.maxLength = 500;
+      noteInput.value = vendorNotes[vendorId] ?? "";
+      noteInput.placeholder = "Contoh: gunakan bahan tanpa kacang";
+      noteInput.addEventListener("input", () => {
+        vendorNotes[vendorId] = noteInput.value.slice(0, 500);
+        persistCart();
+      });
+      noteLabel.append(noteInput);
+      vendorSection.append(noteLabel);
+
+      for (const item of vendor.items) {
+        const row = document.createElement("div");
+        row.className = "cart-row";
+        const details = document.createElement("div");
+        details.className = "cart-row-details";
+        addText(details, "strong", "", item.serviceName);
+        addText(details, "span", "cart-unit-price", `${formatPrice(item.price)} / ${item.priceUnit}`);
+        row.append(details);
+
+        const controls = document.createElement("div");
+        controls.className = "cart-row-controls";
+        const quantity = document.createElement("input");
+        quantity.type = "number";
+        quantity.min = String(item.minimumOrder);
+        quantity.value = String(item.quantity);
+        quantity.className = "cart-quantity";
+        quantity.setAttribute("aria-label", `Jumlah ${item.serviceName}`);
+        quantity.addEventListener("change", () => {
+          item.quantity = Math.max(item.minimumOrder, Number(quantity.value) || item.minimumOrder);
+          quantity.value = String(item.quantity);
+          persistCart();
+          updateCartCount();
+          updateCartSummary();
+        });
+        controls.append(quantity);
+
+        const slotSelect = document.createElement("select");
+        slotSelect.dataset.serviceId = String(item.serviceId);
+        slotSelect.required = true;
+        slotSelect.setAttribute("aria-label", `Pilih jadwal untuk ${item.serviceName}`);
+        const options = bookingSlots.filter((slot) => slot.service_id === item.serviceId);
+        if (!options.length) everyServiceHasSlot = false;
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = options.length ? "Pilih slot tersedia" : "Tidak ada slot tersedia di tanggal ini";
+        slotSelect.append(placeholder);
+        for (const slot of options) {
+          const option = document.createElement("option");
+          option.value = slot.id;
+          option.textContent = `${formatDateTime(slot.start_at)}–${formatDateTime(slot.end_at)}`;
+          slotSelect.append(option);
+        }
+        const selectedSlotExists = options.some((slot) => slot.id === item.slotId);
+        if (!selectedSlotExists) item.slotId = null;
+        slotSelect.value = item.slotId ? String(item.slotId) : "";
+        slotSelect.addEventListener("change", () => {
+          item.slotId = slotSelect.value ? Number(slotSelect.value) : null;
+          persistCart();
+        });
+        controls.append(slotSelect);
+        row.append(controls);
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "cart-remove";
+        removeButton.textContent = "Hapus";
+        removeButton.setAttribute("aria-label", `Hapus ${item.serviceName} dari keranjang`);
+        removeButton.addEventListener("click", async () => {
+          cart = cart.filter((cartItem) => cartItem.serviceId !== item.serviceId);
+          if (!cart.some((cartItem) => cartItem.vendorId === item.vendorId)) {
+            delete vendorNotes[item.vendorId];
+          }
+          persistCart();
+          updateCartCount();
+          await refreshBookingSlots();
+          if (!cart.length) bookingDialog.close();
+        });
+        row.append(removeButton);
+        vendorSection.append(row);
+      }
+      categorySection.append(vendorSection);
+    }
+    bookingItems.append(categorySection);
+  }
+
+  updateCartSummary();
+  return everyServiceHasSlot;
+}
+
 async function refreshBookingSlots() {
   const date = bookingForm.elements.event_date.value;
   const serviceIds = cart.map((item) => item.serviceId);
   const status = document.querySelector("#bookingStatus");
   bookingItems.replaceChildren();
-  bookingTotal.textContent = cart.length
-    ? `Perkiraan total: ${formatPrice(cart.reduce((total, item) => total + item.price * item.quantity, 0))}`
-    : "";
+  updateCartSummary();
   const submitButton = bookingForm.querySelector('button[type="submit"]');
   if (!cart.length) {
     status.textContent = "Keranjang masih kosong. Tambahkan layanan dari katalog.";
@@ -270,60 +401,7 @@ async function refreshBookingSlots() {
 
   try {
     bookingSlots = await getSlotsForDate(serviceIds, date);
-    let everyServiceHasSlot = true;
-    for (const item of cart) {
-      const row = document.createElement("div");
-      row.className = "cart-row";
-      const label = document.createElement("label");
-      const description = document.createElement("span");
-      description.textContent = `${item.serviceName} · ${item.vendorName}`;
-      const quantity = document.createElement("input");
-      quantity.type = "number";
-      quantity.min = String(item.minimumOrder);
-      quantity.value = String(item.quantity);
-      quantity.className = "cart-quantity";
-      quantity.setAttribute("aria-label", `Jumlah ${item.serviceName}`);
-      quantity.addEventListener("change", () => {
-        item.quantity = Math.max(item.minimumOrder, Number(quantity.value) || item.minimumOrder);
-        quantity.value = String(item.quantity);
-        persistCart();
-        updateCartCount();
-        bookingTotal.textContent = `Perkiraan total: ${formatPrice(cart.reduce((total, cartItem) => total + cartItem.price * cartItem.quantity, 0))}`;
-      });
-      label.append(description, quantity);
-      const slotSelect = document.createElement("select");
-      slotSelect.dataset.serviceId = String(item.serviceId);
-      slotSelect.required = true;
-      slotSelect.setAttribute("aria-label", `Pilih jadwal untuk ${item.serviceName}`);
-      const options = bookingSlots.filter((slot) => slot.service_id === item.serviceId);
-      if (!options.length) everyServiceHasSlot = false;
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = options.length ? "Pilih slot tersedia" : "Tidak ada slot tersedia di tanggal ini";
-      slotSelect.append(placeholder);
-      for (const slot of options) {
-        const option = document.createElement("option");
-        option.value = slot.id;
-        option.textContent = `${formatDateTime(slot.start_at)}–${formatDateTime(slot.end_at)}`;
-        slotSelect.append(option);
-      }
-      label.append(slotSelect);
-      row.append(label);
-      const removeButton = document.createElement("button");
-      removeButton.type = "button";
-      removeButton.className = "cart-remove";
-      removeButton.textContent = "Hapus";
-      removeButton.setAttribute("aria-label", `Hapus ${item.serviceName} dari keranjang`);
-      removeButton.addEventListener("click", async () => {
-        cart = cart.filter((cartItem) => cartItem.serviceId !== item.serviceId);
-        persistCart();
-        updateCartCount();
-        await refreshBookingSlots();
-        if (!cart.length) bookingDialog.close();
-      });
-      row.append(removeButton);
-      bookingItems.append(row);
-    }
+    const everyServiceHasSlot = renderCartItems();
     submitButton.disabled = !everyServiceHasSlot;
     status.textContent = everyServiceHasSlot
       ? "Pilih satu slot tersedia untuk setiap layanan."
@@ -432,8 +510,15 @@ bookingForm.addEventListener("submit", async (event) => {
         customerPhone: formData.get("customer_phone"),
       },
       items: chosenItems,
+      vendorNotes: Object.entries(vendorNotes)
+        .filter(([, note]) => note.trim())
+        .map(([vendorId, note]) => ({
+          vendorId: Number(vendorId),
+          note: note.trim(),
+        })),
     });
     cart = [];
+    vendorNotes = {};
     persistCart();
     updateCartCount();
     bookingDialog.close();

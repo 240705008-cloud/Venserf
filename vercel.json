@@ -1,5 +1,12 @@
 {
-  "installCommand": "npm --prefix frontend ci",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix frontend ci && npm --prefix backend ci",
   "buildCommand": "npm --prefix frontend run build",
-  "outputDirectory": "frontend/dist"
+  "outputDirectory": "frontend/dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/vendor", "destination": "/vendor.html" },
+    { "source": "/account", "destination": "/account.html" }
+  ]
 }

@@ -14,6 +14,7 @@ import {
   saveService,
   saveSlot,
   sendQuotation,
+  setServiceStatus,
 } from "../services/marketplace.js";
 
 const status = document.querySelector("#vendorStatus");
@@ -25,6 +26,10 @@ const slotService = document.querySelector("#slotService");
 const slotList = document.querySelector("#slotList");
 const bookingInbox = document.querySelector("#bookingInbox");
 const rfqInbox = document.querySelector("#rfqInbox");
+const activeServiceCount = document.querySelector("#activeServiceCount");
+const availableSlotCount = document.querySelector("#availableSlotCount");
+const pendingBookingCount = document.querySelector("#pendingBookingCount");
+const openRfqCount = document.querySelector("#openRfqCount");
 const cancelServiceEdit = document.querySelector("#cancelServiceEdit");
 let currentVendor = null;
 
@@ -66,6 +71,7 @@ async function loadServices() {
   const services = await getServicesForVendor(currentVendor.id);
   serviceList.replaceChildren();
   slotService.replaceChildren();
+  activeServiceCount.textContent = services.filter((service) => service.is_active).length;
 
   for (const service of services) {
     const option = document.createElement("option");
@@ -78,9 +84,22 @@ async function loadServices() {
     const details = document.createElement("div");
     addText(details, "h3", "", service.name);
     addText(details, "p", "", `${formatPrice(service.price)} / ${service.price_unit} · minimum ${service.minimum_order}`);
+    addText(details, "p", "service-status", service.is_active ? "Aktif di katalog" : "Nonaktif");
     row.append(details);
     const actions = document.createElement("div");
     actions.className = "admin-actions";
+    appendAction(actions, service.is_active ? "Nonaktifkan" : "Aktifkan", async (event) => {
+      const toggleButton = event.currentTarget;
+      toggleButton.disabled = true;
+      try {
+        await setServiceStatus(service.id, !service.is_active);
+        await loadServices();
+        setStatus(`Layanan "${service.name}" ${service.is_active ? "dinonaktifkan" : "diaktifkan"}.`);
+      } catch (error) {
+        toggleButton.disabled = false;
+        setStatus(`Gagal mengubah status layanan: ${error.message}`, true);
+      }
+    });
     appendAction(actions, "Ubah", () => {
       serviceForm.elements.id.value = service.id;
       serviceForm.elements.name.value = service.name;
@@ -112,6 +131,7 @@ async function loadServices() {
 async function loadSlots() {
   const slots = await getSlotsForVendor(currentVendor.id);
   slotList.replaceChildren();
+  availableSlotCount.textContent = slots.filter((slot) => slot.status === "available").length;
   for (const slot of slots) {
     const row = document.createElement("article");
     row.className = "admin-vendor-row";
@@ -149,6 +169,8 @@ async function loadInbox() {
   bookingInbox.replaceChildren();
 
   const pendingBookings = bookings.filter((booking) => booking.item_status === "waiting_confirmation");
+  pendingBookingCount.textContent = pendingBookings.length;
+  openRfqCount.textContent = rfqs.length;
   if (!pendingBookings.length) addText(bookingInbox, "p", "vendor-message", "Belum ada permintaan pemesanan.");
   for (const booking of pendingBookings) {
     const row = document.createElement("article");
@@ -157,6 +179,7 @@ async function loadInbox() {
     addText(details, "h3", "", `${booking.event_name} · ${booking.service_name}`);
     addText(details, "p", "", `${booking.event_date} ${booking.event_time ?? ""} · ${booking.event_location} · ${booking.quantity} unit`);
     addText(details, "p", "", `Pemesan: ${booking.customer_name}`);
+    if (booking.vendor_note) addText(details, "p", "vendor-note", `Catatan: ${booking.vendor_note}`);
     row.append(details);
     const actions = document.createElement("div");
     actions.className = "admin-actions";

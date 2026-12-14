@@ -323,9 +323,22 @@ footer > span { color: #989f9b; font-size: 12px; }
 .dialog-fields input, .dialog-fields select, .dialog-fields textarea, .cart-row select { width: 100%; padding: 11px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); background: white; font: 400 14px "DM Sans", sans-serif; }
 .dialog-wide { grid-column: 1 / -1; }
 .dialog-items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 17px; }
-.cart-row { padding: 11px; border: 1px solid var(--line); border-radius: 5px; background: #fbfaf6; }
+.cart-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 11px; border: 1px solid var(--line); border-radius: 5px; background: #fbfaf6; }
 .cart-row label { flex-direction: row; align-items: center; justify-content: space-between; }
 .cart-row select { max-width: 270px; }
+.cart-row-details { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.cart-row-details strong { font-size: 13px; }
+.cart-unit-price { color: var(--muted); font-size: 12px; }
+.cart-row-controls { display: flex; align-items: center; gap: 8px; }
+.cart-category { margin-top: 17px; border-top: 1px solid var(--line); }
+.cart-category:first-child { margin-top: 0; }
+.cart-group-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0 10px; }
+.cart-group-header h3, .cart-group-header h4 { margin: 0; font: 800 16px "Manrope", sans-serif; }
+.cart-group-header h4 { font-size: 14px; }
+.cart-group-total { color: var(--green); font-size: 13px; font-weight: 800; }
+.cart-vendor { padding: 0 0 12px 12px; border-left: 2px solid #dfe5df; }
+.cart-vendor-note { display: flex; margin: 0 0 10px; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; }
+.cart-vendor-note textarea { width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; font: 400 13px "DM Sans", sans-serif; }
 .cart-quantity { width: 74px !important; padding: 8px !important; }
 .cart-remove { border: 0; background: none; color: #a33a2a; font-size: 12px; font-weight: 700; cursor: pointer; }
 .cart-total { margin: 0 0 14px; text-align: right; font-size: 15px; font-weight: 800; }
@@ -344,6 +357,12 @@ footer > span { color: #989f9b; font-size: 12px; }
 .account-form[hidden] { display: none; }
 .vendor-dashboard { width: min(1000px, 92%); margin: 42px auto 80px; }
 .vendor-dashboard .admin-panel { margin-top: 18px; }
+.vendor-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.vendor-stat { display: flex; min-height: 92px; padding: 18px; border: 1px solid var(--line); border-radius: 7px; background: #fff; flex-direction: column; justify-content: center; }
+.vendor-stat strong { color: var(--green); font: 800 28px "Manrope", sans-serif; }
+.vendor-stat span { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.service-status { color: var(--green) !important; font-weight: 700; }
+.vendor-note { padding: 8px 10px; border-left: 3px solid var(--orange); background: #fbfaf6; color: var(--ink) !important; }
 .quote-form { width: min(320px, 100%); display: flex; flex-direction: column; gap: 9px; }
 .quote-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; }
 .quote-form input, .quote-form textarea { padding: 9px; border: 1px solid var(--line); border-radius: 4px; font: 400 13px "DM Sans", sans-serif; }
@@ -391,14 +410,18 @@ footer > span { color: #989f9b; font-size: 12px; }
   .admin-main { margin-top: 35px; }
   .admin-heading h1 { font-size: 32px; }
   .admin-panel { padding: 20px; }
+  .vendor-summary { grid-template-columns: repeat(2, 1fr); }
   .admin-form { grid-template-columns: 1fr; }
   .admin-full { grid-column: auto; }
   .admin-vendor-row { align-items: flex-start; flex-direction: column; gap: 10px; }
   .dialog-content { padding: 26px 20px; }
   .dialog-fields { grid-template-columns: 1fr; }
   .dialog-wide { grid-column: auto; }
+  .cart-row { grid-template-columns: 1fr; }
   .cart-row label { align-items: stretch; flex-direction: column; }
   .cart-row select { max-width: none; }
+  .cart-row-controls { align-items: stretch; flex-direction: column; }
+  .cart-vendor { padding-left: 8px; }
   .account-card { padding: 25px; }
   footer { height: 130px; align-items: flex-start; padding-top: 35px; flex-wrap: wrap; }
   footer p { width: calc(100% - 150px); margin-left: 15px; }
