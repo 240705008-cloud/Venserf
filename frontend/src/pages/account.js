@@ -30,6 +30,17 @@ function setBusy(form, busy) {
   form.querySelector('button[type="submit"]').disabled = busy;
 }
 
+function getAuthErrorMessage(error) {
+  const message = String(error?.message ?? "");
+  if (/email rate limit exceeded/i.test(message)) {
+    return "Batas pengiriman email telah tercapai. Tunggu beberapa menit lalu coba daftar lagi.";
+  }
+  if (/rate limit/i.test(message)) {
+    return "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.";
+  }
+  return message || "Terjadi kesalahan yang tidak diketahui.";
+}
+
 async function redirectForRole() {
   const profile = await getCurrentProfile();
   window.location.href = profile?.role === "vendor" ? "/vendor.html" : "/";
@@ -44,7 +55,7 @@ loginForm.addEventListener("submit", async (event) => {
     await signIn(data.get("email"), data.get("password"));
     await redirectForRole();
   } catch (error) {
-    status.textContent = `Gagal masuk: ${error.message}`;
+    status.textContent = `Gagal masuk: ${getAuthErrorMessage(error)}`;
   } finally {
     setBusy(loginForm, false);
   }
@@ -54,6 +65,7 @@ signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   setBusy(signupForm, true);
   status.textContent = "Membuat akun...";
+  let rateLimited = false;
   try {
     const data = new FormData(signupForm);
     const result = await signUp({
@@ -70,9 +82,14 @@ signupForm.addEventListener("submit", async (event) => {
       status.textContent = "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
     }
   } catch (error) {
-    status.textContent = `Gagal membuat akun: ${error.message}`;
+    const message = getAuthErrorMessage(error);
+    status.textContent = `Gagal membuat akun: ${message}`;
+    if (/email rate limit exceeded/i.test(String(error?.message ?? ""))) {
+      rateLimited = true;
+      window.setTimeout(() => setBusy(signupForm, false), 60_000);
+    }
   } finally {
-    setBusy(signupForm, false);
+    if (!rateLimited) setBusy(signupForm, false);
   }
 });
 
