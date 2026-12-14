@@ -12,7 +12,7 @@
       <a class="view-all" href="/">← Kembali ke beranda</a>
     </header>
     <main class="account-main">
-      <section class="account-card">
+      <section class="account-card" id="authCard">
         <span class="section-kicker">SELAMAT DATANG DI VENSERF</span>
         <h1>Akun Venserf</h1>
         <div class="account-tabs">
@@ -37,7 +37,24 @@
           <button class="primary-button" type="submit">Buat akun</button>
         </form>
         <p id="accountStatus" class="form-status" role="status"></p>
-        <button id="signOutButton" class="text-button" type="button" hidden>Keluar dari akun</button>
+      </section>
+      <section class="account-card profile-card" id="profileCard" hidden>
+        <div class="profile-heading">
+          <div class="profile-avatar" id="profileAvatar" aria-hidden="true">V</div>
+          <div>
+            <span class="section-kicker">PROFIL AKUN</span>
+            <h1 id="profileName">Profil Venserf</h1>
+          </div>
+        </div>
+        <dl class="profile-details">
+          <div><dt>Email</dt><dd id="profileEmail">-</dd></div>
+          <div><dt>Jenis akun</dt><dd id="profileRole">-</dd></div>
+        </dl>
+        <div class="profile-actions">
+          <a class="primary-button" id="profilePrimaryAction" href="/">Kembali ke beranda</a>
+          <button id="signOutButton" class="text-button" type="button">Keluar dari akun</button>
+        </div>
+        <p id="profileStatus" class="form-status" role="status"></p>
       </section>
       <section id="myBookings" class="account-card account-bookings" hidden>
         <h2>Pesanan saya</h2>

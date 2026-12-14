@@ -1,4 +1,4 @@
-import { getCurrentProfile } from "./services/auth.js";
+import { getCurrentProfile, signOut } from "./services/auth.js";
 import {
   createBooking,
   createRfq,
@@ -19,6 +19,12 @@ const searchForm = document.querySelector("#eventSearch");
 const toast = document.querySelector("#toast");
 const menuButton = document.querySelector("#menuButton");
 const navLinks = document.querySelector(".nav-links");
+const profileMenu = document.querySelector("#profileMenu");
+const profileMenuName = document.querySelector("#profileMenuName");
+const profileMenuAvatar = document.querySelector("#profileMenuAvatar");
+const profileVendorLink = document.querySelector("#profileVendorLink");
+const profileSignOut = document.querySelector("#profileSignOut");
+const mobileAccountLink = document.querySelector("#mobileAccountLink");
 const vendorGrid = document.querySelector("#vendorGrid");
 const bookingDialog = document.querySelector("#bookingDialog");
 const bookingForm = document.querySelector("#bookingForm");
@@ -217,11 +223,28 @@ async function refreshProfile() {
 
   if (profile) {
     document.querySelector("#signInLink").hidden = true;
-    document.querySelector("#signUpLink").textContent = "Akun";
-    document.querySelector("#signUpLink").href = "/account.html";
-    if (profile.role === "vendor") document.querySelector("#vendorPortalLink").hidden = false;
+    document.querySelector("#signUpLink").hidden = true;
+    profileMenu.hidden = false;
+    profileMenuName.textContent = profile.full_name;
+    profileMenuAvatar.textContent = profile.full_name.slice(0, 1).toUpperCase();
+    mobileAccountLink.textContent = "Profil";
+    mobileAccountLink.href = "/account.html";
+    const isVendor = profile.role === "vendor";
+    profileVendorLink.hidden = !isVendor;
+    document.querySelector("#vendorPortalLink").hidden = !isVendor;
   }
 }
+
+profileSignOut.addEventListener("click", async () => {
+  profileSignOut.disabled = true;
+  try {
+    await signOut();
+    window.location.reload();
+  } catch (error) {
+    profileSignOut.disabled = false;
+    showToast(`Gagal keluar: ${error.message}`);
+  }
+});
 
 function formatDateTime(value) {
   return new Date(value).toLocaleTimeString("id-ID", {

@@ -5,9 +5,12 @@ import {
   getMyQuotations,
 } from "../services/marketplace.js";
 
+const authCard = document.querySelector("#authCard");
+const profileCard = document.querySelector("#profileCard");
 const loginForm = document.querySelector("#loginForm");
 const signupForm = document.querySelector("#signupForm");
 const status = document.querySelector("#accountStatus");
+const profileStatus = document.querySelector("#profileStatus");
 const signOutButton = document.querySelector("#signOutButton");
 const bookingsSection = document.querySelector("#myBookings");
 const bookingList = document.querySelector("#myBookingList");
@@ -74,11 +77,14 @@ signupForm.addEventListener("submit", async (event) => {
 });
 
 signOutButton.addEventListener("click", async () => {
+  signOutButton.disabled = true;
+  profileStatus.textContent = "Sedang keluar...";
   try {
     await signOut();
     window.location.reload();
   } catch (error) {
-    status.textContent = `Gagal keluar: ${error.message}`;
+    profileStatus.textContent = `Gagal keluar: ${error.message}`;
+    signOutButton.disabled = false;
   }
 });
 
@@ -90,14 +96,20 @@ showTab();
 getCurrentProfile()
   .then(async (profile) => {
     if (!profile) return;
-    status.textContent = `Anda masuk sebagai ${profile.full_name} (${profile.role}).`;
-    signOutButton.hidden = false;
+
+    authCard.hidden = true;
+    profileCard.hidden = false;
+    document.querySelector("#profileName").textContent = profile.full_name;
+    document.querySelector("#profileEmail").textContent = profile.email;
+    document.querySelector("#profileRole").textContent = profile.role === "vendor"
+      ? "Penyedia jasa / Vendor"
+      : "Pelanggan";
+    document.querySelector("#profileAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+
+    const primaryAction = document.querySelector("#profilePrimaryAction");
     if (profile.role === "vendor") {
-      const vendorLink = document.createElement("a");
-      vendorLink.href = "/vendor.html";
-      vendorLink.className = "dark-button";
-      vendorLink.textContent = "Buka dashboard vendor →";
-      status.after(vendorLink);
+      primaryAction.href = "/vendor.html";
+      primaryAction.textContent = "Buka dashboard vendor";
       return;
     }
 

@@ -21,7 +21,7 @@
         <a href="#cara">Cara Kerja</a>
         <a href="#bisnis">Untuk Bisnis</a>
         <a href="/vendor.html" id="vendorPortalLink" hidden>Dashboard Vendor</a>
-        <a href="/account.html" class="mobile-account-link">Masuk / Daftar</a>
+        <a href="/account.html" class="mobile-account-link" id="mobileAccountLink">Masuk / Daftar</a>
       </nav>
       <div class="nav-actions">
         <button class="text-button cart-button" id="openCart" type="button">Keranjang <span id="cartCount">0</span></button>
@@ -30,6 +30,17 @@
         </button>
         <a class="text-button" id="signInLink" href="/account.html#login">Masuk</a>
         <a class="primary-button" id="signUpLink" href="/account.html#signup">Daftar Gratis</a>
+        <details class="profile-menu" id="profileMenu" hidden>
+          <summary class="profile-menu-trigger" aria-label="Buka menu profil">
+            <span class="profile-menu-avatar" id="profileMenuAvatar">V</span>
+            <span id="profileMenuName">Profil</span>
+          </summary>
+          <div class="profile-menu-dropdown">
+            <a href="/account.html">Lihat profil</a>
+            <a href="/vendor.html" id="profileVendorLink" hidden>Dashboard vendor</a>
+            <button type="button" id="profileSignOut">Keluar</button>
+          </div>
+        </details>
       </div>
       <button class="menu-button" id="menuButton" type="button" aria-label="Buka menu" aria-controls="primaryNavigation" aria-expanded="false">
         <span></span><span></span>

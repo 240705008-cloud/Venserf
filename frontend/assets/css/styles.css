@@ -65,6 +65,18 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   font-weight: 600;
 }
 .nav-actions { display: flex; align-items: center; gap: 12px; }
+.profile-menu { position: relative; }
+.profile-menu-trigger { display: flex; min-height: 44px; padding: 5px 8px 5px 5px; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; }
+.profile-menu-trigger::-webkit-details-marker { display: none; }
+.profile-menu-trigger::after { content: ""; width: 7px; height: 7px; margin: 0 2px 3px 1px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.profile-menu-avatar { width: 32px; height: 32px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font: 800 13px "Manrope", sans-serif; }
+.profile-menu-trigger > span:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-menu-dropdown { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: 210px; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: 0 14px 36px rgba(33,71,58,.14); }
+.profile-menu-dropdown a, .profile-menu-dropdown button { width: 100%; display: block; padding: 10px 11px; border: 0; border-radius: 4px; background: none; color: var(--ink); text-align: left; text-decoration: none; font: 700 13px "DM Sans", sans-serif; cursor: pointer; }
+.profile-menu-dropdown a:hover, .profile-menu-dropdown button:hover { background: #f2f6f1; }
+.profile-menu-dropdown button { color: #a33a2a; }
+.profile-menu[open] .profile-menu-dropdown { animation: profile-menu-in .15s ease-out; }
+@keyframes profile-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 .icon-button, .text-button, .menu-button, .favorite {
   border: 0;
   background: none;
@@ -355,6 +367,18 @@ footer > span { color: #989f9b; font-size: 12px; }
 .account-form input, .account-form select { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 400 14px "DM Sans", sans-serif; }
 .account-form button { min-height: 46px; }
 .account-form[hidden] { display: none; }
+.profile-card { width: min(560px, 100%); }
+.profile-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.profile-heading h1 { margin: 5px 0 0; }
+.profile-avatar { width: 58px; height: 58px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font: 800 24px "Manrope", sans-serif; }
+.profile-details { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.profile-details div { padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: #fbfaf6; }
+.profile-details dt { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.profile-details dd { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 700; }
+.profile-actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+.profile-actions .primary-button { text-decoration: none; }
+.account-bookings { width: min(560px, 100%); margin-top: 18px; }
+.account-bookings h2 { margin: 0 0 18px; font: 800 21px "Manrope", sans-serif; }
 .vendor-dashboard { width: min(1000px, 92%); margin: 42px auto 80px; }
 .vendor-dashboard .admin-panel { margin-top: 18px; }
 .vendor-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -423,6 +447,10 @@ footer > span { color: #989f9b; font-size: 12px; }
   .cart-row-controls { align-items: stretch; flex-direction: column; }
   .cart-vendor { padding-left: 8px; }
   .account-card { padding: 25px; }
+  .profile-heading { align-items: flex-start; }
+  .profile-details { grid-template-columns: 1fr; }
+  .profile-actions { align-items: stretch; flex-direction: column; }
+  .profile-actions .primary-button { text-align: center; }
   footer { height: 130px; align-items: flex-start; padding-top: 35px; flex-wrap: wrap; }
   footer p { width: calc(100% - 150px); margin-left: 15px; }
   footer > span { width: 100%; }
