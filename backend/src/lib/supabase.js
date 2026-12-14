@@ -7,14 +7,22 @@ export class ApiError extends Error {
   }
 }
 
+export function getSupabaseConfig() {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = (
+    process.env.SUPABASE_PUBLISHABLE_KEY
+    ?? process.env.SUPABASE_ANON_KEY
+  )?.trim();
+  return { url, key };
+}
+
 export function isSupabaseConfigured() {
-  return Boolean(
-    process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY,
-  );
+  const { url, key } = getSupabaseConfig();
+  return Boolean(url && key);
 }
 
 export function createSupabaseClient(accessToken) {
-  const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
+  const { url, key } = getSupabaseConfig();
   if (!url || !key) {
     throw new ApiError(
       503,
