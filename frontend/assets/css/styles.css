@@ -360,6 +360,7 @@ footer > span { color: #989f9b; font-size: 12px; }
 .form-status { min-height: 20px; color: var(--green); font-size: 13px; line-height: 1.5; }
 .account-main { min-height: calc(100vh - 78px); display: grid; place-items: start center; padding: 64px 18px; background: #f2f2eb; }
 .account-card { width: min(460px, 100%); padding: 34px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.auth-card { width: min(560px, 100%); }
 .account-card h1 { margin: 8px 0 20px; font: 800 32px "Manrope", sans-serif; letter-spacing: -1px; }
 .account-tabs { display: flex; gap: 22px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
 .account-tabs a { padding: 0 0 10px; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: none; }
@@ -369,6 +370,14 @@ footer > span { color: #989f9b; font-size: 12px; }
 .account-form input, .account-form select, .account-form textarea { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 400 14px "DM Sans", sans-serif; }
 .account-form button { min-height: 46px; }
 .account-form[hidden] { display: none; }
+.account-form small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.signup-vendor-fields { padding: 18px; border: 1px solid var(--line); border-radius: 7px; background: #fbfaf6; }
+.signup-vendor-fields[hidden] { display: none; }
+.signup-section-heading h2 { margin: 0; font: 800 17px "Manrope", sans-serif; }
+.signup-section-heading p { margin: 6px 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.signup-vendor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.signup-vendor-wide { grid-column: 1 / -1; }
+.signup-vendor-grid textarea { resize: vertical; }
 .account-form .remember-account { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
 .account-form .remember-account input { width: 16px; height: 16px; padding: 0; accent-color: var(--orange); }
 .saved-vendor-list { display: grid; gap: 10px; }
@@ -463,6 +472,9 @@ footer > span { color: #989f9b; font-size: 12px; }
   .cart-row-controls { align-items: stretch; flex-direction: column; }
   .cart-vendor { padding-left: 8px; }
   .account-card { padding: 25px; }
+  .signup-vendor-fields { padding: 14px; }
+  .signup-vendor-grid { grid-template-columns: 1fr; }
+  .signup-vendor-wide { grid-column: auto; }
   .profile-heading { align-items: flex-start; }
   .profile-details { grid-template-columns: 1fr; }
   .profile-actions { align-items: stretch; flex-direction: column; }

@@ -133,6 +133,9 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
     role: req.profile.role,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
+    vendor_signup: req.profile.role === "vendor"
+      ? req.user.user_metadata?.vendor_signup ?? null
+      : null,
   });
 });
 

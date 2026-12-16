@@ -17,12 +17,26 @@ export async function getCurrentProfile() {
   return apiRequest("/auth/me");
 }
 
-export async function signUp({ fullName, email, password, role }) {
+export async function signUp({
+  fullName,
+  username,
+  phone,
+  email,
+  password,
+  role,
+  vendorSignup,
+}) {
   const { data, error } = await getClient().auth.signUp({
     email,
     password,
     options: {
-      data: { full_name: fullName, role },
+      data: {
+        full_name: fullName,
+        username,
+        phone,
+        role,
+        ...(vendorSignup ? { vendor_signup: vendorSignup } : {}),
+      },
       emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
     },
   });

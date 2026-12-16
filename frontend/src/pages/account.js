@@ -10,7 +10,12 @@ import {
   getMyOrders,
   getMyQuotations,
 } from "../services/marketplace.js";
-import { getVendorCatalog } from "../services/vendors.js";
+import {
+  getMyVendor,
+  getServiceCategories,
+  getVendorCatalog,
+  saveMyVendor,
+} from "../services/vendors.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
 
 const authCard = document.querySelector("#authCard");
@@ -18,6 +23,7 @@ const profileCard = document.querySelector("#profileCard");
 const loginForm = document.querySelector("#loginForm");
 const signupForm = document.querySelector("#signupForm");
 const profileForm = document.querySelector("#profileForm");
+const vendorSignupFields = document.querySelector("#vendorSignupFields");
 const status = document.querySelector("#accountStatus");
 const profileStatus = document.querySelector("#profileStatus");
 const signOutButton = document.querySelector("#signOutButton");
@@ -85,23 +91,47 @@ loginForm.addEventListener("submit", async (event) => {
 
 signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const formData = new FormData(signupForm);
+  const password = String(formData.get("password"));
+  const passwordConfirmation = String(formData.get("password_confirmation"));
+  if (password !== passwordConfirmation) {
+    signupForm.elements.password_confirmation.setCustomValidity("Kata sandi tidak sama.");
+    signupForm.reportValidity();
+    return;
+  }
+  signupForm.elements.password_confirmation.setCustomValidity("");
   setBusy(signupForm, true);
   status.textContent = "Membuat akun...";
   let rateLimited = false;
   try {
-    const data = new FormData(signupForm);
+    const data = formData;
+    const role = String(data.get("role"));
+    const vendorSignup = role === "vendor"
+      ? {
+          name: String(data.get("business_name")).trim(),
+          category_id: Number(data.get("category_id")),
+          location: String(data.get("location")).trim(),
+          phone: String(data.get("business_phone")).trim(),
+          description: String(data.get("business_description")).trim(),
+        }
+      : null;
     const result = await signUp({
       fullName: String(data.get("full_name")).trim(),
+      username: String(data.get("username")).trim().toLowerCase(),
+      phone: String(data.get("phone")).trim(),
       email: data.get("email"),
-      password: data.get("password"),
-      role: data.get("role"),
+      password,
+      role,
+      vendorSignup,
     });
     if (result.session) {
       await redirectForRole();
     } else {
       window.location.hash = "#login";
       showTab();
-      status.textContent = "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
+      status.textContent = role === "vendor"
+        ? "Pendaftaran vendor dibuat. Verifikasi email dari tautan yang kami kirim; profil usaha akan disiapkan setelah verifikasi."
+        : "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
     }
   } catch (error) {
     const message = getAuthErrorMessage(error);
@@ -112,6 +142,50 @@ signupForm.addEventListener("submit", async (event) => {
     }
   } finally {
     if (!rateLimited) setBusy(signupForm, false);
+  }
+});
+
+function validatePasswordConfirmation() {
+  const password = signupForm.elements.password.value;
+  const confirmation = signupForm.elements.password_confirmation;
+  confirmation.setCustomValidity(
+    confirmation.value && confirmation.value !== password
+      ? "Kata sandi tidak sama."
+      : "",
+  );
+}
+
+signupForm.elements.password.addEventListener("input", validatePasswordConfirmation);
+signupForm.elements.password_confirmation.addEventListener("input", validatePasswordConfirmation);
+
+signupForm.elements.role.addEventListener("change", async () => {
+  const isVendor = signupForm.elements.role.value === "vendor";
+  status.textContent = "";
+  vendorSignupFields.hidden = !isVendor;
+  for (const field of vendorSignupFields.querySelectorAll("input, select, textarea")) {
+    field.disabled = !isVendor;
+    field.required = isVendor;
+  }
+  if (!isVendor || vendorSignupFields.dataset.loaded === "true") return;
+
+  const categorySelect = signupForm.elements.category_id;
+  setBusy(signupForm, true);
+  categorySelect.disabled = true;
+  try {
+    const categories = await getServiceCategories();
+    for (const category of categories) {
+      const option = document.createElement("option");
+      option.value = String(category.id);
+      option.textContent = category.name;
+      categorySelect.append(option);
+    }
+    vendorSignupFields.dataset.loaded = "true";
+    categorySelect.disabled = false;
+  } catch (error) {
+    status.textContent = `Kategori vendor gagal dimuat: ${error.message}`;
+    categorySelect.disabled = false;
+  } finally {
+    setBusy(signupForm, false);
   }
 });
 
@@ -152,6 +226,7 @@ profileForm.addEventListener("submit", async (event) => {
 window.addEventListener("hashchange", showTab);
 if (new URLSearchParams(window.location.search).get("role") === "vendor") {
   signupForm.elements.role.value = "vendor";
+  signupForm.elements.role.dispatchEvent(new Event("change"));
 }
 try {
   const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
@@ -175,6 +250,7 @@ getCurrentProfile()
     if (profile.role === "vendor") {
       primaryAction.href = "/vendor.html";
       primaryAction.textContent = "Buka dashboard vendor";
+      await ensureVendorProfile(profile);
       savedVendorsSection.hidden = false;
       await loadSavedVendors();
       return;
@@ -192,6 +268,14 @@ getCurrentProfile()
   .catch((error) => {
     status.textContent = `Supabase: ${error.message}`;
   });
+
+async function ensureVendorProfile(profile) {
+  if (!profile.email_confirmed) return;
+  const result = await getMyVendor();
+  if (result.vendor || !profile.vendor_signup) return;
+  await saveMyVendor(null, profile.vendor_signup);
+  profileStatus.textContent = "Data usaha dari pendaftaran berhasil disiapkan. Profil dapat ditinjau di dashboard vendor.";
+}
 
 function displayProfile(profile) {
   document.querySelector("#profileName").textContent = profile.full_name;

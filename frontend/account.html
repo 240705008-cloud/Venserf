@@ -12,7 +12,7 @@
       <a class="view-all" href="/">← Kembali ke beranda</a>
     </header>
     <main class="account-main">
-      <section class="account-card" id="authCard">
+      <section class="account-card auth-card" id="authCard">
         <span class="section-kicker">SELAMAT DATANG DI VENSERF</span>
         <h1>Akun Venserf</h1>
         <div class="account-tabs">
@@ -29,15 +29,34 @@
           <button class="primary-button" type="submit">Masuk</button>
         </form>
         <form id="signupForm" class="account-form" hidden>
-          <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" /></label>
-          <label>Email<input type="email" name="email" autocomplete="email" required /></label>
-          <label>Kata sandi<input type="password" name="password" autocomplete="new-password" required minlength="8" /></label>
+          <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" placeholder="Nama sesuai identitas" /></label>
+          <label>Username
+            <input name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}" placeholder="contoh: namalengkap" />
+            <small>3–30 karakter, gunakan huruf, angka, atau garis bawah.</small>
+          </label>
+          <label>Email<input type="email" name="email" autocomplete="email" required placeholder="nama@email.com" /></label>
+          <label>Nomor HP<input type="tel" name="phone" autocomplete="tel" required maxlength="40" pattern="\+?[0-9\s()-]{8,20}" placeholder="+62 812 3456 7890" /></label>
+          <label>Kata sandi<input type="password" name="password" autocomplete="new-password" required minlength="8" placeholder="Minimal 8 karakter" /></label>
+          <label>Ulangi kata sandi<input type="password" name="password_confirmation" autocomplete="new-password" required minlength="8" placeholder="Masukkan ulang kata sandi" /></label>
           <label>Jenis akun
             <select name="role" required>
               <option value="customer">Pelanggan</option>
               <option value="vendor">Penyedia jasa / Vendor</option>
             </select>
           </label>
+          <section id="vendorSignupFields" class="signup-vendor-fields" hidden>
+            <div class="signup-section-heading">
+              <h2>Informasi usaha</h2>
+              <p>Lengkapi detail bisnis agar profil vendor siap ditinjau setelah email diverifikasi.</p>
+            </div>
+            <div class="signup-vendor-grid">
+              <label>Nama bisnis<input name="business_name" maxlength="120" placeholder="Nama usaha atau profil jasa" /></label>
+              <label>Kategori jasa<select name="category_id"><option value="">Pilih kategori</option></select></label>
+              <label>Lokasi usaha<input name="location" maxlength="160" placeholder="Kota atau kabupaten" /></label>
+              <label>Nomor HP bisnis<input name="business_phone" type="tel" maxlength="40" pattern="\+?[0-9\s()-]{8,20}" placeholder="Nomor yang dapat dihubungi" /></label>
+              <label class="signup-vendor-wide">Deskripsi usaha<textarea name="business_description" rows="3" maxlength="1000" placeholder="Ceritakan layanan, pengalaman, dan keunggulan usaha Anda"></textarea></label>
+            </div>
+          </section>
           <button class="primary-button" type="submit">Buat akun</button>
         </form>
         <p id="accountStatus" class="form-status" role="status"></p>
