@@ -4,6 +4,8 @@ import {
   getMyOrders,
   getMyQuotations,
 } from "../services/marketplace.js";
+import { getVendorCatalog } from "../services/vendors.js";
+import { restoreFavoriteVendorIds } from "../services/favorites.js";
 
 const authCard = document.querySelector("#authCard");
 const profileCard = document.querySelector("#profileCard");
@@ -16,6 +18,9 @@ const bookingsSection = document.querySelector("#myBookings");
 const bookingList = document.querySelector("#myBookingList");
 const quotesSection = document.querySelector("#myQuotes");
 const quoteList = document.querySelector("#myQuoteList");
+const savedVendorsSection = document.querySelector("#savedVendors");
+const savedVendorList = document.querySelector("#savedVendorList");
+const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
 
 function showTab() {
   const signup = window.location.hash === "#signup";
@@ -52,7 +57,17 @@ loginForm.addEventListener("submit", async (event) => {
   status.textContent = "Sedang masuk...";
   try {
     const data = new FormData(loginForm);
-    await signIn(data.get("email"), data.get("password"));
+    const email = String(data.get("email")).trim();
+    await signIn(email, data.get("password"));
+    try {
+      if (data.get("remember_email")) {
+        localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
+      } else {
+        localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      }
+    } catch (error) {
+      console.error("Pilihan ingat email tidak dapat disimpan:", error);
+    }
     await redirectForRole();
   } catch (error) {
     status.textContent = `Gagal masuk: ${getAuthErrorMessage(error)}`;
@@ -109,6 +124,15 @@ window.addEventListener("hashchange", showTab);
 if (new URLSearchParams(window.location.search).get("role") === "vendor") {
   signupForm.elements.role.value = "vendor";
 }
+try {
+  const rememberedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+  if (rememberedEmail) {
+    loginForm.elements.email.value = rememberedEmail;
+    loginForm.elements.remember_email.checked = true;
+  }
+} catch (error) {
+  console.error("Email tersimpan tidak dapat dibaca:", error);
+}
 showTab();
 getCurrentProfile()
   .then(async (profile) => {
@@ -127,16 +151,60 @@ getCurrentProfile()
     if (profile.role === "vendor") {
       primaryAction.href = "/vendor.html";
       primaryAction.textContent = "Buka dashboard vendor";
+      savedVendorsSection.hidden = false;
+      await loadSavedVendors();
       return;
     }
 
     bookingsSection.hidden = false;
     quotesSection.hidden = false;
-    await Promise.all([loadOrders(profile.id), loadQuotes(profile.id)]);
+    savedVendorsSection.hidden = false;
+    await Promise.all([
+      loadOrders(profile.id),
+      loadQuotes(profile.id),
+      loadSavedVendors(),
+    ]);
   })
   .catch((error) => {
     status.textContent = `Supabase: ${error.message}`;
   });
+
+async function loadSavedVendors() {
+  const favoriteIds = restoreFavoriteVendorIds();
+  savedVendorList.replaceChildren();
+  if (!favoriteIds.size) {
+    savedVendorList.textContent = "Belum ada vendor yang disimpan.";
+    return;
+  }
+
+  try {
+    const vendors = await getVendorCatalog();
+    const savedVendors = vendors.filter((vendor) => favoriteIds.has(vendor.id));
+    if (!savedVendors.length) {
+      savedVendorList.textContent = "Vendor tersimpan tidak tersedia lagi.";
+      return;
+    }
+
+    for (const vendor of savedVendors) {
+      const row = document.createElement("article");
+      row.className = "saved-vendor-row";
+      const name = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = vendor.name;
+      const detail = document.createElement("span");
+      detail.textContent = `${vendor.service_categories?.name ?? "Vendor"} · ${vendor.location}`;
+      name.append(title, detail);
+      const link = document.createElement("a");
+      link.className = "primary-button";
+      link.href = "/#vendor";
+      link.textContent = "Lihat vendor";
+      row.append(name, link);
+      savedVendorList.append(row);
+    }
+  } catch (error) {
+    savedVendorList.textContent = `Vendor tersimpan gagal dimuat: ${error.message}`;
+  }
+}
 
 async function loadOrders(customerId) {
   const orders = await getMyOrders(customerId);

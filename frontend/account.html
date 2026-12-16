@@ -22,6 +22,10 @@
         <form id="loginForm" class="account-form">
           <label>Email<input type="email" name="email" autocomplete="email" required /></label>
           <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required minlength="8" /></label>
+          <label class="remember-account">
+            <input type="checkbox" name="remember_email" />
+            <span>Ingat email saya di perangkat ini</span>
+          </label>
           <button class="primary-button" type="submit">Masuk</button>
         </form>
         <form id="signupForm" class="account-form" hidden>
@@ -63,6 +67,10 @@
       <section id="myQuotes" class="account-card account-bookings" hidden>
         <h2>Penawaran RFQ</h2>
         <div id="myQuoteList" class="admin-vendor-list"></div>
+      </section>
+      <section id="savedVendors" class="account-card account-bookings" hidden>
+        <h2>Vendor tersimpan</h2>
+        <div id="savedVendorList" class="saved-vendor-list"></div>
       </section>
     </main>
     <script type="module" src="/src/pages/account.js"></script>

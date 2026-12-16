@@ -14,6 +14,10 @@ import {
   persistCartState,
   restoreCartState,
 } from "./services/cart.js";
+import {
+  persistFavoriteVendorIds,
+  restoreFavoriteVendorIds,
+} from "./services/favorites.js";
 
 const searchForm = document.querySelector("#eventSearch");
 const toast = document.querySelector("#toast");
@@ -38,6 +42,7 @@ let cart = cartState.items;
 let vendorNotes = cartState.vendorNotes;
 let bookingSlots = [];
 let profile = null;
+const favoriteVendorIds = restoreFavoriteVendorIds();
 
 function persistCart() {
   return persistCartState(cart, vendorNotes);
@@ -128,6 +133,37 @@ function renderVendors(items) {
     }
 
     if (vendor.is_verified) addText(imageArea, "span", "verified", "✓ Terverifikasi");
+    const favoriteButton = document.createElement("button");
+    favoriteButton.type = "button";
+    favoriteButton.className = "favorite";
+    favoriteButton.textContent = "♡";
+    favoriteButton.setAttribute("aria-label", `Simpan ${vendor.name}`);
+    const updateFavoriteButton = () => {
+      const saved = favoriteVendorIds.has(vendor.id);
+      favoriteButton.classList.toggle("active", saved);
+      favoriteButton.textContent = saved ? "♥" : "♡";
+      favoriteButton.setAttribute("aria-pressed", String(saved));
+      favoriteButton.setAttribute("aria-label",
+        `${saved ? "Hapus" : "Simpan"} ${vendor.name}${saved ? " dari vendor tersimpan" : ""}`);
+    };
+    updateFavoriteButton();
+    favoriteButton.addEventListener("click", () => {
+      const willBeSaved = !favoriteVendorIds.has(vendor.id);
+      if (willBeSaved) favoriteVendorIds.add(vendor.id);
+      else favoriteVendorIds.delete(vendor.id);
+      const saved = persistFavoriteVendorIds(favoriteVendorIds);
+      if (!saved) {
+        if (willBeSaved) favoriteVendorIds.delete(vendor.id);
+        else favoriteVendorIds.add(vendor.id);
+      }
+      updateFavoriteButton();
+      showToast(saved
+        ? favoriteVendorIds.has(vendor.id)
+          ? `${vendor.name} disimpan ke akun tersimpan.`
+          : `${vendor.name} dihapus dari vendor tersimpan.`
+        : "Perubahan tidak dapat disimpan di perangkat ini.");
+    });
+    imageArea.append(favoriteButton);
     card.append(imageArea);
     const info = document.createElement("div");
     info.className = "vendor-info";
