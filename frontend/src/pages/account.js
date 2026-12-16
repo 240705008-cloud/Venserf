@@ -1,9 +1,12 @@
 import {
   getCurrentProfile,
+  onPasswordRecovery,
+  sendPasswordReset,
   signIn,
   signOut,
   signUp,
   updateCurrentProfile,
+  updatePassword,
 } from "../services/auth.js";
 import {
   acceptQuotation,
@@ -23,6 +26,10 @@ const accountDashboard = document.querySelector("#accountDashboard");
 const profileCard = document.querySelector("#profileCard");
 const loginForm = document.querySelector("#loginForm");
 const signupForm = document.querySelector("#signupForm");
+const resetPasswordForm = document.querySelector("#resetPasswordForm");
+const accountTabs = document.querySelector(".account-tabs");
+const authSecondary = document.querySelector("#authSecondary");
+const forgotPasswordButton = document.querySelector("#forgotPasswordButton");
 const profileForm = document.querySelector("#profileForm");
 const vendorSignupFields = document.querySelector("#vendorSignupFields");
 const status = document.querySelector("#accountStatus");
@@ -41,8 +48,12 @@ const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
 
 function showTab() {
   const signup = window.location.hash === "#signup";
-  loginForm.hidden = signup;
-  signupForm.hidden = !signup;
+  const resettingPassword = window.location.hash === "#reset-password";
+  loginForm.hidden = signup || resettingPassword;
+  signupForm.hidden = !signup || resettingPassword;
+  resetPasswordForm.hidden = !resettingPassword;
+  accountTabs.hidden = resettingPassword;
+  authSecondary.hidden = signup || resettingPassword;
   document.querySelector("#loginTab").classList.toggle("active", !signup);
   document.querySelector("#signupTab").classList.toggle("active", signup);
   status.textContent = "";
@@ -54,6 +65,12 @@ function setBusy(form, busy) {
 
 function getAuthErrorMessage(error) {
   const message = String(error?.message ?? "");
+  if (/invalid login credentials/i.test(message)) {
+    return "Email atau kata sandi tidak cocok. Jika akun baru, pastikan email sudah diverifikasi. Anda juga dapat memakai Lupa kata sandi.";
+  }
+  if (/email not confirmed/i.test(message)) {
+    return "Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email Anda.";
+  }
   if (/email rate limit exceeded/i.test(message)) {
     return "Batas pengiriman email telah tercapai. Tunggu beberapa menit lalu coba daftar lagi.";
   }
@@ -92,6 +109,69 @@ loginForm.addEventListener("submit", async (event) => {
     setBusy(loginForm, false);
   }
 });
+
+forgotPasswordButton.addEventListener("click", async () => {
+  const email = String(loginForm.elements.email.value).trim();
+  if (!email) {
+    status.textContent = "Masukkan email akun terlebih dahulu.";
+    loginForm.elements.email.focus();
+    return;
+  }
+
+  forgotPasswordButton.disabled = true;
+  status.textContent = "Mengirim tautan pemulihan...";
+  try {
+    await sendPasswordReset(email);
+    status.textContent = "Jika email terdaftar, tautan pemulihan akan segera dikirim. Periksa kotak masuk dan folder spam.";
+  } catch (error) {
+    status.textContent = `Tautan pemulihan gagal dikirim: ${getAuthErrorMessage(error)}`;
+  } finally {
+    forgotPasswordButton.disabled = false;
+  }
+});
+
+function validateResetPasswordConfirmation() {
+  const password = resetPasswordForm.elements.password.value;
+  const confirmation = resetPasswordForm.elements.password_confirmation;
+  confirmation.setCustomValidity(
+    confirmation.value && confirmation.value !== password
+      ? "Kata sandi tidak sama."
+      : "",
+  );
+}
+
+resetPasswordForm.elements.password.addEventListener("input", validateResetPasswordConfirmation);
+resetPasswordForm.elements.password_confirmation.addEventListener("input", validateResetPasswordConfirmation);
+resetPasswordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setBusy(resetPasswordForm, true);
+  status.textContent = "Memperbarui kata sandi...";
+  try {
+    await updatePassword(resetPasswordForm.elements.password.value);
+    status.textContent = "Kata sandi berhasil diperbarui. Membuka dashboard...";
+    await redirectForRole();
+  } catch (error) {
+    status.textContent = `Kata sandi gagal diperbarui: ${getAuthErrorMessage(error)}`;
+  } finally {
+    setBusy(resetPasswordForm, false);
+  }
+});
+
+let recoveryListener = null;
+try {
+  recoveryListener = onPasswordRecovery(() => {
+    window.location.hash = "#reset-password";
+  });
+} catch (error) {
+  status.textContent = `Supabase: ${error.message}`;
+}
+if (recoveryListener) {
+  window.addEventListener(
+    "pagehide",
+    () => recoveryListener.data.subscription.unsubscribe(),
+    { once: true },
+  );
+}
 
 signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();

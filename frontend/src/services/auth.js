@@ -50,6 +50,25 @@ export async function signIn(email, password) {
   return data;
 }
 
+export async function sendPasswordReset(email) {
+  const { error } = await getClient().auth.resetPasswordForEmail(email, {
+    redirectTo: new URL("/account.html#reset-password", window.location.origin).href,
+  });
+  if (error) throw error;
+}
+
+export async function updatePassword(password) {
+  const { data, error } = await getClient().auth.updateUser({ password });
+  if (error) throw error;
+  return data;
+}
+
+export function onPasswordRecovery(callback) {
+  return getClient().auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") callback();
+  });
+}
+
 export async function signOut() {
   const { error } = await getClient().auth.signOut();
   if (error) throw error;

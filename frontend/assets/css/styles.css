@@ -365,8 +365,14 @@ footer > span { color: #989f9b; font-size: 12px; }
 .auth-heading { position: sticky; top: 78px; z-index: 18; padding-top: 8px; background: #fff; }
 .account-card h1 { margin: 8px 0 20px; font: 800 32px "Manrope", sans-serif; letter-spacing: -1px; }
 .account-tabs { display: flex; gap: 22px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+.account-tabs[hidden] { display: none; }
 .account-tabs a { padding: 0 0 10px; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: none; }
 .account-tabs a.active { color: var(--green); border-bottom: 2px solid var(--orange); }
+.auth-secondary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.auth-secondary .text-button { padding-left: 0; color: var(--green); font-size: 13px; }
+.auth-secondary span, .reset-intro { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.reset-intro { margin: 0; }
+.auth-secondary[hidden] { display: none; }
 .account-form { display: flex; flex-direction: column; gap: 15px; }
 .account-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
 .account-form input, .account-form select, .account-form textarea { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 400 14px "DM Sans", sans-serif; }

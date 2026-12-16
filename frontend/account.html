@@ -30,6 +30,10 @@
           </label>
           <button class="primary-button" type="submit">Masuk</button>
         </form>
+        <div class="auth-secondary" id="authSecondary">
+          <button id="forgotPasswordButton" class="text-button" type="button">Lupa kata sandi?</button>
+          <span>Kami kirim tautan pemulihan ke email Anda.</span>
+        </div>
         <form id="signupForm" class="account-form" hidden>
           <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" placeholder="Nama sesuai identitas" /></label>
           <label>Username
@@ -60,6 +64,12 @@
             </div>
           </section>
           <button class="primary-button" type="submit">Buat akun</button>
+        </form>
+        <form id="resetPasswordForm" class="account-form" hidden>
+          <p class="reset-intro">Buat kata sandi baru untuk melanjutkan ke dashboard.</p>
+          <label>Kata sandi baru<input type="password" name="password" autocomplete="new-password" required minlength="8" placeholder="Minimal 8 karakter" /></label>
+          <label>Ulangi kata sandi baru<input type="password" name="password_confirmation" autocomplete="new-password" required minlength="8" placeholder="Masukkan ulang kata sandi" /></label>
+          <button class="primary-button" type="submit">Simpan kata sandi baru</button>
         </form>
         <p id="accountStatus" class="form-status" role="status"></p>
       </section>
