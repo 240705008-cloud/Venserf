@@ -11,23 +11,44 @@
       <a class="brand" href="/"><span class="brand-mark">V</span><span>venserf</span></a>
       <div class="admin-actions">
         <a class="view-all" href="/">Beranda</a>
-        <button id="vendorSignOut" class="text-button" type="button">Keluar</button>
       </div>
     </header>
-    <main class="vendor-dashboard">
-      <section class="admin-heading">
-        <span class="section-kicker">RUANG KERJA MITRA</span>
-        <h1 id="vendorGreeting">Dashboard Vendor</h1>
-        <p>Kelola profil, layanan, jadwal, permintaan booking, dan RFQ.</p>
+    <main class="dashboard-layout vendor-dashboard">
+      <aside class="dashboard-sidebar">
+        <div class="sidebar-identity">
+          <div class="profile-avatar" aria-hidden="true">V</div>
+          <div><strong id="vendorSidebarName">Vendor Venserf</strong><span>Pusat bisnis</span></div>
+        </div>
+        <span class="sidebar-label">MANAJEMEN TOKO</span>
+        <nav class="dashboard-nav" aria-label="Navigasi dashboard vendor">
+          <a class="active" href="#vendorOverview">Ringkasan</a>
+          <a href="#vendorProfile">Profil bisnis</a>
+          <a href="#vendorServices">Layanan &amp; harga</a>
+          <a href="#vendorCalendar">Kalender</a>
+          <a href="#vendorBookings">Pemesanan</a>
+          <a href="#vendorRfqs">Permintaan penawaran</a>
+        </nav>
+        <div class="sidebar-footer">
+          <a href="/">Jelajahi marketplace</a>
+          <button id="vendorSignOut" class="text-button" type="button">Keluar dari akun</button>
+        </div>
+      </aside>
+      <div class="dashboard-content">
+      <section class="dashboard-topbar" id="vendorOverview">
+        <div>
+          <span class="section-kicker">RUANG KERJA MITRA</span>
+          <h1 id="vendorGreeting">Dashboard Vendor</h1>
+          <p>Kelola bisnis, layanan, jadwal, dan permintaan pelanggan dari satu tempat.</p>
+        </div>
         <p id="vendorStatus" class="form-status" role="status"></p>
       </section>
-      <section class="vendor-summary" aria-label="Ringkasan aktivitas vendor">
-        <article class="vendor-stat"><strong id="activeServiceCount">0</strong><span>Layanan aktif</span></article>
-        <article class="vendor-stat"><strong id="availableSlotCount">0</strong><span>Slot tersedia</span></article>
-        <article class="vendor-stat"><strong id="pendingBookingCount">0</strong><span>Booking menunggu</span></article>
-        <article class="vendor-stat"><strong id="openRfqCount">0</strong><span>RFQ terbuka</span></article>
+      <section class="vendor-summary dashboard-metrics" aria-label="Ringkasan aktivitas vendor">
+        <article class="vendor-stat dashboard-metric"><span>Layanan aktif</span><strong id="activeServiceCount">0</strong><small>Terdaftar di katalog</small></article>
+        <article class="vendor-stat dashboard-metric"><span>Jadwal tersedia</span><strong id="availableSlotCount">0</strong><small>Slot yang dapat dipesan</small></article>
+        <article class="vendor-stat dashboard-metric"><span>Booking menunggu</span><strong id="pendingBookingCount">0</strong><small>Perlu ditanggapi</small></article>
+        <article class="vendor-stat dashboard-metric"><span>RFQ terbuka</span><strong id="openRfqCount">0</strong><small>Peluang penawaran baru</small></article>
       </section>
-      <section class="admin-panel">
+      <section class="admin-panel dashboard-panel" id="vendorProfile">
         <h2>Profil vendor</h2>
         <form id="vendorProfileForm" class="admin-form">
           <label>Nama bisnis/profil<input name="name" required maxlength="120" /></label>
@@ -38,7 +59,7 @@
           <button class="primary-button admin-full" type="submit">Simpan profil</button>
         </form>
       </section>
-      <section class="admin-panel">
+      <section class="admin-panel dashboard-panel" id="vendorServices">
         <h2>Layanan &amp; harga</h2>
         <form id="serviceForm" class="admin-form">
           <input type="hidden" name="id" />
@@ -54,7 +75,7 @@
         </form>
         <div id="serviceList" class="admin-vendor-list"></div>
       </section>
-      <section class="admin-panel">
+      <section class="admin-panel dashboard-panel" id="vendorCalendar">
         <h2>Kalender ketersediaan</h2>
         <form id="slotForm" class="admin-form">
           <label>Layanan<select name="service_id" id="slotService" required></select></label>
@@ -64,14 +85,15 @@
         </form>
         <div id="slotList" class="admin-vendor-list"></div>
       </section>
-      <section class="admin-panel">
+      <section class="admin-panel dashboard-panel" id="vendorBookings">
         <h2>Permintaan pemesanan</h2>
         <div id="bookingInbox" class="admin-vendor-list">Memuat...</div>
       </section>
-      <section class="admin-panel">
+      <section class="admin-panel dashboard-panel" id="vendorRfqs">
         <h2>Permintaan penawaran (RFQ)</h2>
         <div id="rfqInbox" class="admin-vendor-list">Memuat...</div>
       </section>
+      </div>
     </main>
     <script type="module" src="/src/pages/vendor-portal.js"></script>
   </body>

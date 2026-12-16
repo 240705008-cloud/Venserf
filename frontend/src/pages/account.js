@@ -19,6 +19,7 @@ import {
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
 
 const authCard = document.querySelector("#authCard");
+const accountDashboard = document.querySelector("#accountDashboard");
 const profileCard = document.querySelector("#profileCard");
 const loginForm = document.querySelector("#loginForm");
 const signupForm = document.querySelector("#signupForm");
@@ -33,6 +34,9 @@ const quotesSection = document.querySelector("#myQuotes");
 const quoteList = document.querySelector("#myQuoteList");
 const savedVendorsSection = document.querySelector("#savedVendors");
 const savedVendorList = document.querySelector("#savedVendorList");
+const customerOrderCount = document.querySelector("#customerOrderCount");
+const customerQuoteCount = document.querySelector("#customerQuoteCount");
+const customerFavoriteCount = document.querySelector("#customerFavoriteCount");
 const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
 
 function showTab() {
@@ -224,6 +228,12 @@ profileForm.addEventListener("submit", async (event) => {
 });
 
 window.addEventListener("hashchange", showTab);
+document.querySelectorAll(".dashboard-nav a[href^='#']").forEach((link) => {
+  link.addEventListener("click", () => {
+    document.querySelectorAll(".dashboard-nav a").forEach((item) => item.classList.remove("active"));
+    link.classList.add("active");
+  });
+});
 if (new URLSearchParams(window.location.search).get("role") === "vendor") {
   signupForm.elements.role.value = "vendor";
   signupForm.elements.role.dispatchEvent(new Event("change"));
@@ -243,6 +253,7 @@ getCurrentProfile()
     if (!profile) return;
 
     authCard.hidden = true;
+    accountDashboard.hidden = false;
     profileCard.hidden = false;
     displayProfile(profile);
 
@@ -278,14 +289,29 @@ async function ensureVendorProfile(profile) {
 }
 
 function displayProfile(profile) {
+  const accountRole = profile.role === "vendor" ? "Pemilik vendor" : "Pelanggan";
   document.querySelector("#profileName").textContent = profile.full_name;
+  document.querySelector("#dashboardWelcomeName").textContent = profile.full_name;
+  document.querySelector("#accountWelcome").textContent = profile.role === "vendor"
+    ? "Dashboard vendor"
+    : "Dashboard pelanggan";
   document.querySelector("#profileUsername").textContent = profile.username
     ? `@${profile.username}`
     : "Belum diatur";
   document.querySelector("#profileEmail").textContent = profile.email;
-  document.querySelector("#profileRole").textContent = profile.role === "vendor"
-    ? "Pemilik vendor / Penyedia jasa"
-    : "Pelanggan";
+  document.querySelector("#profileRole").textContent = accountRole;
+  document.querySelector("#sidebarUserName").textContent = profile.full_name;
+  document.querySelector("#sidebarUserRole").textContent = accountRole;
+  document.querySelector("#sidebarAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+  document.querySelector("#sidebarVendorLink").hidden = profile.role !== "vendor";
+  document.querySelector("#customerMetrics").hidden = profile.role !== "customer";
+  document.querySelectorAll(".customer-dashboard-link").forEach((link) => {
+    link.hidden = profile.role !== "customer";
+  });
+  const verificationBadge = document.querySelector("#accountVerificationBadge");
+  verificationBadge.textContent = profile.email_confirmed ? "Email terverifikasi" : "Email belum terverifikasi";
+  verificationBadge.classList.toggle("verified", profile.email_confirmed);
+  document.querySelector("#profileRole").classList.toggle("vendor", profile.role === "vendor");
   document.querySelector("#profileAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
   document.querySelector("#emailVerificationStatus").textContent = profile.email_confirmed
     ? "Email terverifikasi"
@@ -300,6 +326,7 @@ function displayProfile(profile) {
 
 async function loadSavedVendors() {
   const favoriteIds = restoreFavoriteVendorIds();
+  customerFavoriteCount.textContent = String(favoriteIds.size);
   savedVendorList.replaceChildren();
   if (!favoriteIds.size) {
     savedVendorList.textContent = "Belum ada vendor yang disimpan.";
@@ -337,6 +364,7 @@ async function loadSavedVendors() {
 
 async function loadOrders(customerId) {
   const orders = await getMyOrders(customerId);
+  customerOrderCount.textContent = String(orders.length);
   bookingList.replaceChildren();
   if (!orders.length) {
     bookingList.textContent = "Belum ada pesanan.";
@@ -361,6 +389,7 @@ async function loadOrders(customerId) {
 
 async function loadQuotes(customerId) {
   const quotes = await getMyQuotations(customerId);
+  customerQuoteCount.textContent = String(quotes.length);
   quoteList.replaceChildren();
   if (!quotes.length) {
     quoteList.textContent = "Belum ada penawaran untuk RFQ Anda.";

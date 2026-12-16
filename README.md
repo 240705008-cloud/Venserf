@@ -36,7 +36,7 @@ Di terminal lain:
 npm --prefix frontend run dev
 ```
 
-Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daftar/masuk dan profil pengguna. Jalankan migrasi di `database/migrations` berurutan; migrasi `20261216000000_profile_details.sql` menambahkan kolom username, telepon, alamat, dan bio. Tambahkan URL `https://<domain-frontend>/account.html` ke **Supabase Authentication → URL Configuration → Redirect URLs** agar verifikasi email kembali ke halaman profil. `/vendor.html` adalah dashboard vendor untuk mengelola layanan, jadwal, booking, dan RFQ. Frontend memanggil API Express melalui `/api`; Vite meneruskan request ke backend. Lihat `backend/README.md` untuk detail endpoint dan deployment.
+Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daftar/masuk, profil, dan dashboard pelanggan untuk pesanan, penawaran, serta vendor tersimpan. `/vendor.html` menyediakan dashboard bisnis dengan navigasi untuk profil vendor, layanan, jadwal, booking, dan RFQ. Jalankan migrasi di `database/migrations` berurutan; migrasi `20261216000000_profile_details.sql` menambahkan kolom username, telepon, alamat, dan bio. Tambahkan URL `https://<domain-frontend>/account.html` ke **Supabase Authentication → URL Configuration → Redirect URLs** agar verifikasi email kembali ke halaman profil. Frontend memanggil API Express melalui `/api`; Vite meneruskan request ke backend. Lihat `backend/README.md` untuk detail endpoint dan deployment.
 
 ## Deploy ke Vercel + Render
 

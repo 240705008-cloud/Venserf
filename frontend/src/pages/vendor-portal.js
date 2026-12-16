@@ -259,6 +259,7 @@ async function initialize() {
       return;
     }
     document.querySelector("#vendorGreeting").textContent = `Halo, ${profile.full_name}`;
+    document.querySelector("#vendorSidebarName").textContent = profile.full_name;
 
     const categories = await getServiceCategories();
     const categorySelect = document.querySelector("#vendorCategory");
@@ -365,6 +366,13 @@ document.querySelector("#vendorSignOut").addEventListener("click", async () => {
   } catch (error) {
     setStatus(`Gagal keluar: ${error.message}`, true);
   }
+});
+
+document.querySelectorAll(".dashboard-nav a[href^='#']").forEach((link) => {
+  link.addEventListener("click", () => {
+    document.querySelectorAll(".dashboard-nav a").forEach((item) => item.classList.remove("active"));
+    link.classList.add("active");
+  });
 });
 
 initialize();
