@@ -15,7 +15,7 @@ export async function requireAuth(req, _res, next) {
 
     const { data: profile, error: profileError } = await client
       .from("profiles")
-      .select("id, full_name, role")
+      .select("id, username, full_name, phone, address, bio, role")
       .eq("id", data.user.id)
       .single();
     if (profileError || !profile) {

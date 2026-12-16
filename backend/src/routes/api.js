@@ -6,6 +6,7 @@ import {
   getDataOrThrow,
   isSupabaseConfigured,
 } from "../lib/supabase.js";
+import { validateProfile } from "../lib/profile.js";
 
 const router = Router();
 
@@ -124,11 +125,33 @@ const protectedRouter = Router();
 protectedRouter.get("/auth/me", requireAuth, (req, res) => {
   res.json({
     id: req.profile.id,
+    username: req.profile.username,
     full_name: req.profile.full_name,
+    phone: req.profile.phone,
+    address: req.profile.address,
+    bio: req.profile.bio,
     role: req.profile.role,
     email: req.user.email,
+    email_confirmed: Boolean(req.user.email_confirmed_at),
   });
 });
+
+protectedRouter.put("/auth/profile", requireAuth, asyncRoute(async (req, res) => {
+  const result = await req.supabase
+    .from("profiles")
+    .update(validateProfile(req.body ?? {}))
+    .eq("id", req.user.id)
+    .select("id, username, full_name, phone, address, bio, role")
+    .single();
+  if (result.error?.code === "23505") {
+    throw new ApiError(409, "Username sudah digunakan.");
+  }
+  res.json({
+    ...getDataOrThrow(result),
+    email: req.user.email,
+    email_confirmed: Boolean(req.user.email_confirmed_at),
+  });
+}));
 
 protectedRouter.post("/bookings", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
   const input = req.body ?? {};

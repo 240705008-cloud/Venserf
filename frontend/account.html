@@ -48,12 +48,26 @@
           <div>
             <span class="section-kicker">PROFIL AKUN</span>
             <h1 id="profileName">Profil Venserf</h1>
+            <p id="emailVerificationStatus" class="verification-status"></p>
           </div>
         </div>
         <dl class="profile-details">
+          <div><dt>Username</dt><dd id="profileUsername">Belum diatur</dd></div>
           <div><dt>Email</dt><dd id="profileEmail">-</dd></div>
           <div><dt>Jenis akun</dt><dd id="profileRole">-</dd></div>
         </dl>
+        <form id="profileForm" class="account-form profile-form">
+          <h2>Informasi pengguna</h2>
+          <label>Username
+            <input name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}" />
+            <small>3–30 karakter: huruf, angka, atau garis bawah.</small>
+          </label>
+          <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" /></label>
+          <label>Nomor telepon<input name="phone" type="tel" autocomplete="tel" maxlength="40" /></label>
+          <label>Alamat<textarea name="address" autocomplete="street-address" rows="2" maxlength="240"></textarea></label>
+          <label>Bio / keterangan<textarea name="bio" rows="3" maxlength="500"></textarea></label>
+          <button class="primary-button" type="submit">Simpan profil</button>
+        </form>
         <div class="profile-actions">
           <a class="primary-button" id="profilePrimaryAction" href="/">Kembali ke beranda</a>
           <button id="signOutButton" class="text-button" type="button">Keluar dari akun</button>

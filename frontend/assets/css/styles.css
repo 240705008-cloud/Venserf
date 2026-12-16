@@ -366,7 +366,7 @@ footer > span { color: #989f9b; font-size: 12px; }
 .account-tabs a.active { color: var(--green); border-bottom: 2px solid var(--orange); }
 .account-form { display: flex; flex-direction: column; gap: 15px; }
 .account-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
-.account-form input, .account-form select { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 400 14px "DM Sans", sans-serif; }
+.account-form input, .account-form select, .account-form textarea { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 400 14px "DM Sans", sans-serif; }
 .account-form button { min-height: 46px; }
 .account-form[hidden] { display: none; }
 .account-form .remember-account { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
@@ -380,6 +380,8 @@ footer > span { color: #989f9b; font-size: 12px; }
 .profile-card { width: min(560px, 100%); }
 .profile-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .profile-heading h1 { margin: 5px 0 0; }
+.verification-status { margin: 6px 0 0; color: #a33a2a; font-size: 12px; font-weight: 700; }
+.verification-status.verified { color: var(--green); }
 .profile-avatar { width: 58px; height: 58px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font: 800 24px "Manrope", sans-serif; }
 .profile-details { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
 .profile-details div { padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: #fbfaf6; }
@@ -387,6 +389,10 @@ footer > span { color: #989f9b; font-size: 12px; }
 .profile-details dd { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 700; }
 .profile-actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
 .profile-actions .primary-button { text-decoration: none; }
+.profile-form { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.profile-form h2 { margin: 0 0 2px; font: 800 18px "Manrope", sans-serif; }
+.profile-form small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.profile-form textarea { resize: vertical; }
 .account-bookings { width: min(560px, 100%); margin-top: 18px; }
 .account-bookings h2 { margin: 0 0 18px; font: 800 21px "Manrope", sans-serif; }
 .vendor-dashboard { width: min(1000px, 92%); margin: 42px auto 80px; }

@@ -12,7 +12,7 @@ Venserf/
 ## Database
 
 1. Buat project Supabase.
-2. Buka **SQL Editor** dan jalankan migrasi `20261213000000_initial_schema.sql`, lalu `20261213010000_marketplace_features.sql`.
+2. Buka **SQL Editor** dan jalankan semua file di `database/migrations` berurutan berdasarkan nama file.
 3. Simpan Project URL dan Publishable key dari Supabase untuk konfigurasi frontend dan backend.
 
 ## Menjalankan lokal
@@ -36,10 +36,10 @@ Di terminal lain:
 npm --prefix frontend run dev
 ```
 
-Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daftar/masuk; `/vendor.html` adalah dashboard vendor untuk mengelola layanan, jadwal, booking, dan RFQ. Frontend memanggil API Express melalui `/api`; Vite meneruskan request ke backend. Jalankan dua migrasi secara berurutan. Lihat `backend/README.md` untuk detail endpoint dan deployment.
+Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daftar/masuk dan profil pengguna. Jalankan migrasi di `database/migrations` berurutan; migrasi `20261216000000_profile_details.sql` menambahkan kolom username, telepon, alamat, dan bio. Tambahkan URL `https://<domain-frontend>/account.html` ke **Supabase Authentication → URL Configuration → Redirect URLs** agar verifikasi email kembali ke halaman profil. `/vendor.html` adalah dashboard vendor untuk mengelola layanan, jadwal, booking, dan RFQ. Frontend memanggil API Express melalui `/api`; Vite meneruskan request ke backend. Lihat `backend/README.md` untuk detail endpoint dan deployment.
 
 ## Deploy ke Vercel + Render
 
 Render membaca `render.yaml` untuk membuat API. Di Vercel, atur **Root Directory** ke `.` (root repository), agar `vercel.json` membangun frontend sebagai situs statis dan tidak menjalankan Express sebagai Vercel Function. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` dengan URL service Render (tanpa `/api`), kemudian redeploy.
 
-> **Keamanan:** jalankan kedua migrasi secara berurutan. Migrasi awal memiliki policy latihan yang terbuka; migrasi kedua menggantinya dengan RLS berbasis akun. Jangan gunakan database hanya dengan migrasi awal. Jangan pernah memasukkan `service_role` key ke frontend.
+> **Keamanan:** migrasi awal memiliki policy latihan yang terbuka; migrasi marketplace berikutnya menggantinya dengan RLS berbasis akun. Jalankan seluruh migrasi secara berurutan. Jangan gunakan database hanya dengan migrasi awal. Jangan pernah memasukkan `service_role` key ke frontend.

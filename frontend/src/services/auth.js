@@ -21,7 +21,10 @@ export async function signUp({ fullName, email, password, role }) {
   const { data, error } = await getClient().auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName, role } },
+    options: {
+      data: { full_name: fullName, role },
+      emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
+    },
   });
   if (error) throw error;
   return data;
@@ -36,4 +39,8 @@ export async function signIn(email, password) {
 export async function signOut() {
   const { error } = await getClient().auth.signOut();
   if (error) throw error;
+}
+
+export async function updateCurrentProfile(profile) {
+  return apiRequest("/auth/profile", { method: "PUT", body: profile });
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApp } from "../src/app.js";
+import { validateProfile } from "../src/lib/profile.js";
 import { getDataOrThrow, getSupabaseConfig } from "../src/lib/supabase.js";
 
 async function withServer(run) {
@@ -71,6 +72,34 @@ test("database errors are logged by code without leaking details to clients", ()
     }),
     (error) => error.status === 403 && !error.message.includes("private schema detail"),
   );
+});
+
+test("profile validation normalizes username and optional details", () => {
+  assert.deepEqual(validateProfile({
+    username: "RahmadSriyanto",
+    full_name: "Rahmad Sriyanto",
+    phone: "",
+    address: "Jakarta",
+    bio: "Pelanggan Venserf",
+  }), {
+    username: "rahmadsriyanto",
+    full_name: "Rahmad Sriyanto",
+    phone: null,
+    address: "Jakarta",
+    bio: "Pelanggan Venserf",
+  });
+});
+
+test("profile validation rejects invalid usernames and oversized details", () => {
+  assert.throws(() => validateProfile({
+    username: "nama pengguna",
+    full_name: "Rahmad Sriyanto",
+  }), /Username harus/);
+  assert.throws(() => validateProfile({
+    username: "rahmad",
+    full_name: "Rahmad Sriyanto",
+    bio: "x".repeat(501),
+  }), /Bio maksimal/);
 });
 
 test("Supabase configuration accepts legacy anon key", () => {

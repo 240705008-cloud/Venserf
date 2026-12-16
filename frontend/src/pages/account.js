@@ -1,4 +1,10 @@
-import { getCurrentProfile, signIn, signOut, signUp } from "../services/auth.js";
+import {
+  getCurrentProfile,
+  signIn,
+  signOut,
+  signUp,
+  updateCurrentProfile,
+} from "../services/auth.js";
 import {
   acceptQuotation,
   getMyOrders,
@@ -11,6 +17,7 @@ const authCard = document.querySelector("#authCard");
 const profileCard = document.querySelector("#profileCard");
 const loginForm = document.querySelector("#loginForm");
 const signupForm = document.querySelector("#signupForm");
+const profileForm = document.querySelector("#profileForm");
 const status = document.querySelector("#accountStatus");
 const profileStatus = document.querySelector("#profileStatus");
 const signOutButton = document.querySelector("#signOutButton");
@@ -47,8 +54,8 @@ function getAuthErrorMessage(error) {
 }
 
 async function redirectForRole() {
-  const profile = await getCurrentProfile();
-  window.location.href = profile?.role === "vendor" ? "/vendor.html" : "/";
+  await getCurrentProfile();
+  window.location.href = "/account.html#profile";
 }
 
 loginForm.addEventListener("submit", async (event) => {
@@ -120,6 +127,28 @@ signOutButton.addEventListener("click", async () => {
   }
 });
 
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setBusy(profileForm, true);
+  profileStatus.textContent = "Menyimpan profil...";
+  try {
+    const data = new FormData(profileForm);
+    const profile = await updateCurrentProfile({
+      username: data.get("username"),
+      full_name: data.get("full_name"),
+      phone: data.get("phone"),
+      address: data.get("address"),
+      bio: data.get("bio"),
+    });
+    displayProfile(profile);
+    profileStatus.textContent = "Profil berhasil disimpan.";
+  } catch (error) {
+    profileStatus.textContent = `Gagal menyimpan profil: ${error.message}`;
+  } finally {
+    setBusy(profileForm, false);
+  }
+});
+
 window.addEventListener("hashchange", showTab);
 if (new URLSearchParams(window.location.search).get("role") === "vendor") {
   signupForm.elements.role.value = "vendor";
@@ -140,12 +169,7 @@ getCurrentProfile()
 
     authCard.hidden = true;
     profileCard.hidden = false;
-    document.querySelector("#profileName").textContent = profile.full_name;
-    document.querySelector("#profileEmail").textContent = profile.email;
-    document.querySelector("#profileRole").textContent = profile.role === "vendor"
-      ? "Penyedia jasa / Vendor"
-      : "Pelanggan";
-    document.querySelector("#profileAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+    displayProfile(profile);
 
     const primaryAction = document.querySelector("#profilePrimaryAction");
     if (profile.role === "vendor") {
@@ -168,6 +192,27 @@ getCurrentProfile()
   .catch((error) => {
     status.textContent = `Supabase: ${error.message}`;
   });
+
+function displayProfile(profile) {
+  document.querySelector("#profileName").textContent = profile.full_name;
+  document.querySelector("#profileUsername").textContent = profile.username
+    ? `@${profile.username}`
+    : "Belum diatur";
+  document.querySelector("#profileEmail").textContent = profile.email;
+  document.querySelector("#profileRole").textContent = profile.role === "vendor"
+    ? "Pemilik vendor / Penyedia jasa"
+    : "Pelanggan";
+  document.querySelector("#profileAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+  document.querySelector("#emailVerificationStatus").textContent = profile.email_confirmed
+    ? "Email terverifikasi"
+    : "Email belum terverifikasi";
+  document.querySelector("#emailVerificationStatus").classList.toggle("verified", profile.email_confirmed);
+  profileForm.elements.username.value = profile.username ?? "";
+  profileForm.elements.full_name.value = profile.full_name;
+  profileForm.elements.phone.value = profile.phone ?? "";
+  profileForm.elements.address.value = profile.address ?? "";
+  profileForm.elements.bio.value = profile.bio ?? "";
+}
 
 async function loadSavedVendors() {
   const favoriteIds = restoreFavoriteVendorIds();
