@@ -370,6 +370,9 @@ async function ensureVendorProfile(profile) {
 
 function displayProfile(profile) {
   const accountRole = profile.role === "vendor" ? "Pemilik vendor" : "Pelanggan";
+  const isVendor = profile.role === "vendor";
+  document.querySelector("#customerProfileFeatures").hidden = isVendor;
+  document.querySelector("#vendorProfileFeatures").hidden = !isVendor;
   document.querySelector("#profileName").textContent = profile.full_name;
   document.querySelector("#dashboardWelcomeName").textContent = profile.full_name;
   document.querySelector("#accountWelcome").textContent = profile.role === "vendor"

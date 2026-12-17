@@ -1,4 +1,8 @@
-import { getCurrentProfile, signOut } from "./services/auth.js";
+import {
+  getCurrentProfile,
+  onAuthStateChange,
+  signOut,
+} from "./services/auth.js";
 import {
   createBooking,
   createRfq,
@@ -26,6 +30,7 @@ const navLinks = document.querySelector(".nav-links");
 const profileMenu = document.querySelector("#profileMenu");
 const profileMenuName = document.querySelector("#profileMenuName");
 const profileMenuAvatar = document.querySelector("#profileMenuAvatar");
+const profileMenuEmail = document.querySelector("#profileMenuEmail");
 const profileVendorLink = document.querySelector("#profileVendorLink");
 const profileSignOut = document.querySelector("#profileSignOut");
 const mobileAccountLink = document.querySelector("#mobileAccountLink");
@@ -255,19 +260,32 @@ async function refreshProfile() {
     if (!error.message.includes("Supabase belum dikonfigurasi")) {
       console.error("Gagal memuat profil:", error);
     }
+    profile = null;
   }
 
   if (profile) {
+    const displayName = profile.full_name?.trim()
+      || (profile.username ? `@${profile.username}` : "Pengguna Venserf");
     document.querySelector("#signInLink").hidden = true;
     document.querySelector("#signUpLink").hidden = true;
     profileMenu.hidden = false;
-    profileMenuName.textContent = profile.full_name;
-    profileMenuAvatar.textContent = profile.full_name.slice(0, 1).toUpperCase();
+    profileMenuName.textContent = displayName;
+    profileMenuAvatar.textContent = displayName.slice(0, 1).toUpperCase();
+    if (profileMenuEmail) profileMenuEmail.textContent = profile.email || "-";
+    document.querySelector("#profileMenuNameDetail").textContent = displayName;
     mobileAccountLink.textContent = "Profil";
-    mobileAccountLink.href = "/account.html";
+    mobileAccountLink.href = "/account.html#profile";
     const isVendor = profile.role === "vendor";
     profileVendorLink.hidden = !isVendor;
     document.querySelector("#vendorPortalLink").hidden = !isVendor;
+  } else {
+    document.querySelector("#signInLink").hidden = false;
+    document.querySelector("#signUpLink").hidden = false;
+    profileMenu.hidden = true;
+    profileMenu.removeAttribute("open");
+    mobileAccountLink.textContent = "Masuk / Daftar";
+    mobileAccountLink.href = "/account.html";
+    document.querySelector("#vendorPortalLink").hidden = true;
   }
 }
 
@@ -651,3 +669,16 @@ document.querySelector("#dateInput").min = localDateString();
 updateCartCount();
 refreshProfile();
 loadVendors();
+
+try {
+  const authListener = onAuthStateChange(() => {
+    refreshProfile();
+  });
+  window.addEventListener(
+    "pagehide",
+    () => authListener.data.subscription.unsubscribe(),
+    { once: true },
+  );
+} catch (error) {
+  console.error("Status login tidak dapat dipantau:", error);
+}

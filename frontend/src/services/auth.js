@@ -69,6 +69,12 @@ export function onPasswordRecovery(callback) {
   });
 }
 
+export function onAuthStateChange(callback) {
+  return getClient().auth.onAuthStateChange((event, session) => {
+    callback(event, session);
+  });
+}
+
 export async function signOut() {
   const { error } = await getClient().auth.signOut();
   if (error) throw error;
