@@ -1,5 +1,94 @@
 import { ApiError, createSupabaseClient } from "../lib/supabase.js";
 
+const FULL_PROFILE_COLUMNS = "id, username, full_name, phone, address, bio, role";
+const MIN_PROFILE_COLUMNS = "id, full_name, role";
+
+function isMissingColumnError(error) {
+  if (!error) return false;
+  return error.code === "42703"
+    || error.code === "PGRST204"
+    || /does not exist|column .* not found/i.test(error.message ?? "");
+}
+
+function canRetryWithoutOptionalColumns(error) {
+  return isMissingColumnError(error)
+    || error?.code === "23505"
+    || error?.code === "23514";
+}
+
+function normalizeProfile(row) {
+  return {
+    id: row.id,
+    username: row.username ?? null,
+    full_name: row.full_name ?? "Pengguna Venserf",
+    phone: row.phone ?? null,
+    address: row.address ?? null,
+    bio: row.bio ?? null,
+    role: row.role ?? "customer",
+  };
+}
+
+async function selectProfile(client, userId) {
+  let result = await client
+    .from("profiles")
+    .select(FULL_PROFILE_COLUMNS)
+    .eq("id", userId)
+    .maybeSingle();
+
+  // Migrasi lama belum punya kolom username/phone/address/bio.
+  // Fallback ke kolom minimum supaya signup/login tetap jalan.
+  if (isMissingColumnError(result.error)) {
+    result = await client
+      .from("profiles")
+      .select(MIN_PROFILE_COLUMNS)
+      .eq("id", userId)
+      .maybeSingle();
+  }
+
+  if (result.error) {
+    console.error("Error query profile:", result.error);
+    throw new ApiError(403, "Profil akun tidak ditemukan.");
+  }
+  return result.data ? normalizeProfile(result.data) : null;
+}
+
+async function insertProfile(client, user) {
+  const metadata = user.user_metadata || {};
+  const emailPrefix = user.email?.split("@")[0] || "user";
+  const defaultUsername = metadata.username || `${emailPrefix}_${user.id.slice(0, 6)}`;
+  const baseProfile = {
+    id: user.id,
+    full_name: metadata.full_name || defaultUsername,
+    role: metadata.role || "customer",
+  };
+
+  let result = await client
+    .from("profiles")
+    .upsert({
+      ...baseProfile,
+      username: defaultUsername,
+      phone: metadata.phone || null,
+      address: metadata.address || null,
+      bio: metadata.bio || null,
+    })
+    .select(FULL_PROFILE_COLUMNS)
+    .single();
+
+  if (canRetryWithoutOptionalColumns(result.error)) {
+    result = await client
+      .from("profiles")
+      .upsert(baseProfile)
+      .select(MIN_PROFILE_COLUMNS)
+      .single();
+  }
+
+  if (result.error || !result.data) {
+    console.error("Gagal auto-create profile:", result.error);
+    throw new ApiError(403, "Profil akun gagal dibuat atau tidak ditemukan.");
+  }
+  return normalizeProfile(result.data);
+}
+
 export async function requireAuth(req, _res, next) {
   try {
     const authorization = req.get("authorization") ?? "";
@@ -13,13 +102,9 @@ export async function requireAuth(req, _res, next) {
       throw new ApiError(401, "Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.");
     }
 
-    const { data: profile, error: profileError } = await client
-      .from("profiles")
-      .select("id, username, full_name, phone, address, bio, role")
-      .eq("id", data.user.id)
-      .single();
-    if (profileError || !profile) {
-      throw new ApiError(403, "Profil akun tidak ditemukan.");
+    let profile = await selectProfile(client, data.user.id);
+    if (!profile) {
+      profile = await insertProfile(client, data.user);
     }
 
     req.supabase = client;

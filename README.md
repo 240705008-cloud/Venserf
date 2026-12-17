@@ -1,21 +1,45 @@
 # Venserf
 
-Marketplace jasa acara. Project dikelompokkan menjadi tiga folder utama:
+Marketplace jasa acara (Venserf) dengan frontend statis Vite + backend API Express yang bisa dijalankan di **Vercel**. Auth/database memakai **Supabase**.
+
+## Struktur
 
 ```text
 Venserf/
-├── frontend/   # Website, UI, Supabase client, dan CRUD demo
-├── backend/    # REST API Node.js + Express
-└── database/   # Migrasi skema PostgreSQL dan data awal
+├── api/        # Entry Vercel Function untuk /api/*
+├── frontend/   # Website (Vite, HTML/CSS/JS) + Supabase client
+├── backend/    # REST API Node.js + Express (dipakai lokal & Vercel)
+└── database/   # Migrasi skema PostgreSQL/Supabase
 ```
 
-## Database
+## Stack
+
+- Frontend: Vite + JavaScript (tanpa framework UI)
+- Backend/API: Node.js + Express (serverless di Vercel via `api/index.js`)
+- Auth + Database: Supabase (PostgreSQL, Auth, RLS)
+- Deploy: Vercel (frontend + API dalam satu project)
+
+## Setup Supabase
 
 1. Buat project Supabase.
-2. Buka **SQL Editor** dan jalankan semua file di `database/migrations` berurutan berdasarkan nama file.
-3. Simpan Project URL dan Publishable key dari Supabase untuk konfigurasi frontend dan backend.
+2. Jalankan semua file di `database/migrations` **berurutan** lewat SQL Editor (termasuk `20261217000000_profile_insert_policy.sql` untuk perbaikan auto-create profil).
+3. Ambil **Project URL** dan **Publishable key** (anon/publishable), bukan `service_role`.
+4. Di Supabase Auth > URL Configuration, tambahkan redirect URL:
+   - `http://localhost:5173/account.html` (lokal)
+   - `https://<domain-vercel>/account.html` (production)
 
-## Menjalankan lokal
+## Tanpa verifikasi email saat daftar/masuk
+
+Verifikasi email dikontrol oleh project Supabase, bukan oleh kode frontend/backend:
+
+1. Buka **Supabase Dashboard > Authentication > Sign In / Providers > Email**.
+2. Matikan **Confirm email** / **Email confirmations**, lalu **Save**.
+3. Untuk akun uji yang sudah terdaftar tapi belum terverifikasi, hapus akunnya di **Authentication > Users**, lalu daftar ulang (atau konfirmasi manual dari dashboard).
+4. Redirect URL tetap disimpan karena dipakai untuk **reset password**.
+
+Setelah opsi ini dimatikan, `signUp` langsung mendapat session dan aplikasi otomatis membuka dashboard tanpa perlu klik link email.
+
+## Jalankan lokal
 
 ```powershell
 npm --prefix backend install
@@ -24,22 +48,41 @@ Copy-Item backend\.env.example backend\.env
 Copy-Item frontend\.env.example frontend\.env.local
 ```
 
-Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` di `backend/.env`, lalu isi variabel `VITE_...` di `frontend/.env.local`. Jangan gunakan `service_role` key.
+Isi env:
+
+- `backend/.env`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- `frontend/.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`  
+  (`VITE_API_BASE_URL` boleh kosong saat lokal karena Vite proxy ke backend)
+
+Jalankan backend lalu frontend (2 terminal):
 
 ```powershell
 npm --prefix backend run dev
 ```
 
-Di terminal lain:
-
 ```powershell
 npm --prefix frontend run dev
 ```
 
-Homepage memuat katalog dan filter vendor. Halaman `/account.html` menangani daftar/masuk, pemulihan kata sandi, profil, dan dashboard pelanggan untuk pesanan, penawaran, serta vendor tersimpan. `/vendor.html` menyediakan dashboard bisnis dengan navigasi untuk profil vendor, layanan, jadwal, booking, dan RFQ. Jalankan migrasi di `database/migrations` berurutan; migrasi `20261216000000_profile_details.sql` menambahkan kolom username, telepon, alamat, dan bio. Tambahkan URL `https://<domain-frontend>/account.html` ke **Supabase Authentication → URL Configuration → Redirect URLs** agar verifikasi email dan pemulihan kata sandi kembali ke aplikasi. Frontend memanggil API Express melalui `/api`; Vite meneruskan request ke backend. Lihat `backend/README.md` untuk detail endpoint dan deployment.
+Frontend: `http://localhost:5173` (proxy `/api` ke `http://localhost:3001`).
 
-## Deploy ke Vercel + Render
+## Deploy ke Vercel (satu project)
 
-Render membaca `render.yaml` untuk membuat API. Di Vercel, atur **Root Directory** ke `.` (root repository), agar `vercel.json` membangun frontend sebagai situs statis dan tidak menjalankan Express sebagai Vercel Function. Isi `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, dan `VITE_API_BASE_URL` dengan URL service Render (tanpa `/api`), kemudian redeploy.
+Project ini sudah disiapkan untuk Vercel-only:
+- `vercel.json` build frontend (`frontend/dist`)
+- `/api/*` diarahkan ke Vercel Function (`api/index.js`) yang membungkus Express app
+- `render.yaml` sudah tidak dipakai
 
-> **Keamanan:** migrasi awal memiliki policy latihan yang terbuka; migrasi marketplace berikutnya menggantinya dengan RLS berbasis akun. Jalankan seluruh migrasi secara berurutan. Jangan gunakan database hanya dengan migrasi awal. Jangan pernah memasukkan `service_role` key ke frontend.
+Langkah:
+1. Import repo ke Vercel (Root Directory: `.`).
+2. Isi Environment Variables di Vercel (Project Settings):
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY`
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_PUBLISHABLE_KEY`
+   - (opsional) `VITE_API_BASE_URL` kosongkan untuk same-origin `/api`
+3. Deploy.
+
+Catatan:
+- Jangan pakai/commit `service_role` key.
+- Migrasi RLS marketplace wajib dijalankan lengkap (jangan hanya migrasi awal).
