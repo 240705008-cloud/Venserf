@@ -16,6 +16,14 @@ import {
   sendQuotation,
   setServiceStatus,
 } from "../services/marketplace.js";
+import { uploadImage } from "../services/media.js";
+import {
+  getServiceImages,
+  getVendorContacts,
+  saveServiceImages,
+  saveVendorContacts,
+} from "../services/social.js";
+import { createChat } from "../ui/chat.js";
 
 const status = document.querySelector("#vendorStatus");
 const profileForm = document.querySelector("#vendorProfileForm");
@@ -31,7 +39,17 @@ const availableSlotCount = document.querySelector("#availableSlotCount");
 const pendingBookingCount = document.querySelector("#pendingBookingCount");
 const openRfqCount = document.querySelector("#openRfqCount");
 const cancelServiceEdit = document.querySelector("#cancelServiceEdit");
+const vendorLogoInput = document.querySelector("#vendorLogoInput");
+const vendorLogoUploadButton = document.querySelector("#vendorLogoUploadButton");
+const vendorLogoPreview = document.querySelector("#vendorLogoPreview");
+const serviceGalleryInput = document.querySelector("#serviceGalleryInput");
+const serviceGalleryAddButton = document.querySelector("#serviceGalleryAddButton");
+const serviceGallerySaveButton = document.querySelector("#serviceGallerySaveButton");
+const serviceGalleryEditor = document.querySelector("#serviceGalleryEditor");
+const serviceGalleryCount = document.querySelector("#serviceGalleryCount");
 let currentVendor = null;
+let editingServiceId = null;
+let galleryImages = [];
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -65,6 +83,93 @@ function resetServiceForm() {
   serviceForm.elements.id.value = "";
   serviceForm.elements.minimum_order.value = "1";
   cancelServiceEdit.hidden = true;
+  editingServiceId = null;
+  galleryImages = [];
+  renderGalleryEditor();
+}
+
+function setPreview(element, url, name) {
+  element.replaceChildren();
+  if (url) {
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = "";
+    element.append(image);
+  } else {
+    element.textContent = String(name ?? "V").slice(0, 1).toUpperCase();
+  }
+}
+
+function renderGalleryEditor() {
+  serviceGalleryEditor.replaceChildren();
+  serviceGalleryCount.textContent = `${galleryImages.length} foto tersimpan`;
+  galleryImages.forEach((image, index) => {
+    const figure = document.createElement("figure");
+    if (index === 0) figure.classList.add("cover");
+    const img = document.createElement("img");
+    img.src = image.image_url;
+    img.alt = "";
+    const figcaption = document.createElement("figcaption");
+    const caption = document.createElement("input");
+    caption.type = "text";
+    caption.maxLength = 200;
+    caption.placeholder = "Caption opsional";
+    caption.value = image.caption ?? "";
+    caption.addEventListener("input", () => {
+      galleryImages[index].caption = caption.value;
+    });
+    const actions = document.createElement("div");
+    actions.className = "gallery-actions";
+    if (index > 0) {
+      const makeCover = document.createElement("button");
+      makeCover.type = "button";
+      makeCover.textContent = "Jadikan cover";
+      makeCover.addEventListener("click", () => {
+        const [cover] = galleryImages.splice(index, 1);
+        galleryImages.unshift(cover);
+        renderGalleryEditor();
+      });
+      actions.append(makeCover);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Hapus";
+    remove.addEventListener("click", () => {
+      galleryImages.splice(index, 1);
+      renderGalleryEditor();
+    });
+    actions.append(remove);
+    figcaption.append(caption, actions);
+    figure.append(img, figcaption);
+    serviceGalleryEditor.append(figure);
+  });
+}
+
+async function loadGallery(serviceId) {
+  editingServiceId = serviceId ? Number(serviceId) : null;
+  if (!editingServiceId) {
+    galleryImages = [];
+    renderGalleryEditor();
+    return;
+  }
+  try {
+    galleryImages = await getServiceImages(editingServiceId);
+    renderGalleryEditor();
+  } catch (error) {
+    setStatus(`Galeri gagal dimuat: ${error.message}`, true);
+  }
+}
+
+async function loadVendorExtras() {
+  try {
+    const contacts = await getVendorContacts();
+    for (const field of ["whatsapp", "contact_email", "instagram", "telegram", "tiktok", "website"]) {
+      if (profileForm.elements[field]) profileForm.elements[field].value = contacts[field] ?? "";
+    }
+    setPreview(vendorLogoPreview, contacts.logo_url, currentVendor?.name);
+  } catch (error) {
+    setStatus(`Kontak vendor gagal dimuat: ${error.message}`, true);
+  }
 }
 
 async function loadServices() {
@@ -108,6 +213,7 @@ async function loadServices() {
       serviceForm.elements.minimum_order.value = service.minimum_order;
       serviceForm.elements.description.value = service.description ?? "";
       cancelServiceEdit.hidden = false;
+      await loadGallery(service.id);
       serviceForm.scrollIntoView({ behavior: "smooth" });
     });
     appendAction(actions, "Hapus", async () => {

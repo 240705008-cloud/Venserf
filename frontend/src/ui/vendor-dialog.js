@@ -1,0 +1,250 @@
+import {
+  getReviews,
+  getVendorDetail,
+  submitReview,
+} from "../services/social.js";
+import { uploadImage } from "../services/media.js";
+import { contactLinks, createAvatar, openLightbox } from "./media.js";
+
+function stars(rating) {
+  const value = Number(rating) || 0;
+  return `${"★".repeat(value)}${"☆".repeat(5 - value)}`;
+}
+
+function formatPrice(price) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(price);
+}
+
+export function createVendorDialog({ getProfile, openChat, onError }) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "app-dialog vendor-dialog";
+  dialog.setAttribute("aria-label", "Detail vendor");
+  dialog.innerHTML = `
+    <div class="dialog-content">
+      <button type="button" class="dialog-close" aria-label="Tutup detail vendor">×</button>
+      <div id="vendorDetailBody"><p class="vendor-message">Memuat detail vendor...</p></div>
+    </div>
+  `;
+  document.body.append(dialog);
+  const body = dialog.querySelector("#vendorDetailBody");
+  dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  const report = (error) => {
+    if (onError) onError(error);
+    else console.error("Detail vendor gagal:", error);
+  };
+
+  function renderGallery(vendor) {
+    const images = [];
+    for (const service of vendor.services ?? []) {
+      if (service.image_url) images.push({ url: service.image_url, caption: service.name });
+      for (const image of service.service_images ?? []) {
+        images.push({ url: image.image_url, caption: image.caption || service.name });
+      }
+    }
+    if (!images.length) return "";
+    const main = images[0].url;
+    const thumbs = images.map((image, index) => `
+      <button type="button" class="${index === 0 ? "active" : ""}" data-index="${index}" aria-label="Lihat foto ${index + 1}">
+        <img src="${image.url}" alt="" />
+      </button>
+    `).join("");
+    return `
+      <section class="vendor-section">
+        <h3>Galeri produk</h3>
+        <img class="gallery-main" src="${main}" alt="${vendor.name}" />
+        <div class="gallery-thumbs">${thumbs}</div>
+        <p class="upload-hint">Klik gambar untuk memperbesar. ${images.length} foto tersedia.</p>
+      </section>
+    `;
+  }
+
+  function renderReviews(vendor, reviews, profile) {
+    const average = reviews.length
+      ? reviews.reduce((sum, review) => sum + Number(review.rating), 0) / reviews.length
+      : null;
+    const summary = average === null
+      ? "Belum ada ulasan"
+      : `★ ${average.toFixed(1)} · ${reviews.length} ulasan`;
+    const items = reviews.map((review) => `
+      <article class="review-item">
+        ${createAvatarOuter(review.customer?.avatar_url, review.customer?.full_name)}
+        <div class="review-item-body">
+          <div class="review-item-head">
+            <strong>${escapeHtml(review.customer?.full_name ?? "Pengguna Venserf")}</strong>
+            <span class="review-stars">${stars(review.rating)}</span>
+            <time>${new Date(review.created_at).toLocaleDateString("id-ID")}</time>
+          </div>
+          ${review.title ? `<p><strong>${escapeHtml(review.title)}</strong></p>` : ""}
+          ${review.comment ? `<p>${escapeHtml(review.comment)}</p>` : ""}
+          ${review.image_url ? `<img class="review-photo" src="${review.image_url}" alt="Foto hasil acara" />` : ""}
+        </div>
+      </article>
+    `).join("");
+    const form = profile?.role === "customer"
+      ? `
+        <form class="review-form" id="vendorReviewForm">
+          <h4>Beri ulasan untuk ${escapeHtml(vendor.name)}</h4>
+          <div class="star-picker" role="radiogroup" aria-label="Rating bintang">
+            ${[5, 4, 3, 2, 1].map((value) => `
+              <input type="radio" id="star-${value}" name="rating" value="${value}" ${value === 5 ? "checked" : ""} />
+              <label for="star-${value}" title="${value} bintang">★</label>
+            `).join("")}
+          </div>
+          <label>Judul ulasan<input name="title" maxlength="120" placeholder="Pengalaman acara Anda" /></label>
+          <label>Komentar<textarea name="comment" rows="3" maxlength="1000" placeholder="Ceritakan kualitas layanan vendor"></textarea></label>
+          <label>Foto hasil acara (opsional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+          <button class="primary-button" type="submit">Kirim ulasan</button>
+        </form>
+      `
+      : profile
+        ? "<p class=\"upload-hint\">Hanya akun pelanggan yang dapat memberi ulasan.</p>"
+        : `<p class="upload-hint"><a href="/account.html#login">Masuk</a> untuk memberi ulasan.</p>`;
+
+    return `
+      <section class="vendor-section">
+        <h3>Ulasan · <span class="review-stars">${summary}</span></h3>
+        ${items || '<p class="upload-hint">Belum ada ulasan untuk vendor ini.</p>'}
+        ${form}
+      </section>
+    `;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[character]);
+  }
+
+  function createAvatarOuter(url, name) {
+    const element = createAvatar(url, name ?? "Pengguna Venserf", "avatar avatar-sm");
+    return element.outerHTML;
+  }
+
+  function bindGallery(vendor) {
+    const images = [];
+    for (const service of vendor.services ?? []) {
+      if (service.image_url) images.push(service.image_url);
+      for (const image of service.service_images ?? []) images.push(image.image_url);
+    }
+    const mainImage = body.querySelector(".gallery-main");
+    if (mainImage) {
+      mainImage.addEventListener("click", () => openLightbox(images, 0));
+      body.querySelectorAll(".gallery-thumbs button").forEach((button) => {
+        button.addEventListener("click", () => {
+          const index = Number(button.dataset.index);
+          mainImage.src = images[index];
+          body.querySelectorAll(".gallery-thumbs button").forEach((item) => item.classList.remove("active"));
+          button.classList.add("active");
+        });
+      });
+    }
+    body.querySelectorAll(".review-photo").forEach((image) => {
+      image.addEventListener("click", () => openLightbox([image.src], 0));
+    });
+  }
+
+  function bindReviewForm(vendor) {
+    const form = body.querySelector("#vendorReviewForm");
+    if (!form) return;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      try {
+        const file = data.get("photo");
+        const imageUrl = file && file.size > 0
+          ? await uploadImage(file, "reviews")
+          : null;
+        await submitReview({
+          vendor_id: vendor.id,
+          rating: Number(data.get("rating")),
+          title: String(data.get("title")).trim() || null,
+          comment: String(data.get("comment")).trim() || null,
+          image_url: imageUrl,
+        });
+        const reviews = await getReviews(vendor.id);
+        const profile = await getProfile();
+        body.innerHTML = renderBody(vendor, reviews, profile);
+        bindGallery(vendor);
+        bindReviewForm(vendor);
+      } catch (error) {
+        report(error);
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+  }
+
+  function renderBody(vendor, reviews, profile) {
+    const links = contactLinks(vendor, vendor.services?.[0]?.name);
+    const contact = links.length
+      ? `<div class="contact-links">${links.map((link) => `<a class="contact-chip" href="${link.href}" target="_blank" rel="noopener">${escapeHtml(link.label)}</a>`).join("")}</div>`
+      : '<p class="contact-empty">Vendor belum mengisi kanal kontak eksternal. Gunakan chat dalam platform.</p>';
+    const services = (vendor.services ?? []).map((service) => `
+      <div class="service-mini">
+        <div><strong>${escapeHtml(service.name)}</strong><span>${formatPrice(service.price)} / ${escapeHtml(service.price_unit)}</span></div>
+        <button type="button" class="text-button" data-chat-service="${service.id}">Chat paket ini</button>
+      </div>
+    `).join("");
+    return `
+      <div class="vendor-dialog-head">
+        ${createAvatarOuter(vendor.logo_url, vendor.name).replace("avatar avatar-sm", "avatar avatar-lg")}
+        <div>
+          <h2>${escapeHtml(vendor.name)}</h2>
+          <p>${escapeHtml(vendor.service_categories?.name ?? "Vendor")} · ${escapeHtml(vendor.location)}${vendor.is_verified ? " · ✓ Terverifikasi" : ""}</p>
+        </div>
+        <button type="button" class="primary-button" id="vendorChatButton" style="margin-left:auto">Chat vendor</button>
+      </div>
+      <section class="vendor-section"><h3>Kontak</h3>${contact}</section>
+      ${renderGallery(vendor)}
+      <section class="vendor-section">
+        <h3>Layanan &amp; paket</h3>
+        ${services || '<p class="upload-hint">Belum ada layanan aktif.</p>'}
+      </section>
+      ${renderReviews(vendor, reviews, profile)}
+    `;
+  }
+
+  async function open(vendorId) {
+    dialog.showModal();
+    body.innerHTML = '<p class="vendor-message">Memuat detail vendor...</p>';
+    try {
+      const [vendor, reviews, profile] = await Promise.all([
+        getVendorDetail(vendorId),
+        getReviews(vendorId),
+        getProfile(),
+      ]);
+      body.innerHTML = renderBody(vendor, reviews, profile);
+      bindGallery(vendor);
+      bindReviewForm(vendor);
+      body.querySelector("#vendorChatButton").addEventListener("click", () => {
+        dialog.close();
+        openChat({ vendorId: vendor.id, vendorName: vendor.name });
+      });
+      body.querySelectorAll("[data-chat-service]").forEach((button) => {
+        button.addEventListener("click", () => {
+          dialog.close();
+          openChat({
+            vendorId: vendor.id,
+            vendorName: vendor.name,
+            serviceId: Number(button.dataset.chatService),
+          });
+        });
+      });
+    } catch (error) {
+      body.innerHTML = `<p class="vendor-message vendor-error">Detail vendor gagal dimuat: ${escapeHtml(error.message)}</p>`;
+      report(error);
+    }
+  }
+
+  return { open, close: () => dialog.close() };
+}

@@ -22,6 +22,9 @@ import {
   persistFavoriteVendorIds,
   restoreFavoriteVendorIds,
 } from "./services/favorites.js";
+import { createAvatar } from "./ui/media.js";
+import { createChat } from "./ui/chat.js";
+import { createVendorDialog } from "./ui/vendor-dialog.js";
 
 const searchForm = document.querySelector("#eventSearch");
 const toast = document.querySelector("#toast");
@@ -184,8 +187,14 @@ function renderVendors(items) {
     card.append(imageArea);
     const info = document.createElement("div");
     info.className = "vendor-info";
-    addText(info, "span", "vendor-category", vendor.service_categories?.name ?? "VENDOR");
-    addText(info, "h3", "", vendor.name);
+    const infoHead = document.createElement("div");
+    infoHead.className = "vendor-info-head";
+    infoHead.append(createAvatar(vendor.logo_url, vendor.name, "avatar vendor-avatar"));
+    const infoText = document.createElement("div");
+    addText(infoText, "span", "vendor-category", vendor.service_categories?.name ?? "VENDOR");
+    addText(infoText, "h3", "", vendor.name);
+    infoHead.append(infoText);
+    info.append(infoHead);
     addText(info, "p", "vendor-location", vendor.location);
 
     const ratingValues = vendor.reviews.map((review) => review.rating);
@@ -216,6 +225,23 @@ function renderVendors(items) {
       serviceList.append(serviceRow);
     }
     info.append(serviceList);
+    const actions = document.createElement("div");
+    actions.className = "vendor-card-actions";
+    const detailButton = document.createElement("button");
+    detailButton.type = "button";
+    detailButton.className = "primary-button";
+    detailButton.textContent = "Lihat detail";
+    detailButton.addEventListener("click", () => vendorDialog.open(vendor.id));
+    const chatButton = document.createElement("button");
+    chatButton.type = "button";
+    chatButton.className = "text-button";
+    chatButton.textContent = "Chat";
+    chatButton.addEventListener("click", () => chat.openWithVendor({
+      vendorId: vendor.id,
+      vendorName: vendor.name,
+    }));
+    actions.append(detailButton, chatButton);
+    info.append(actions);
     card.append(info);
     vendorGrid.append(card);
   }
@@ -420,7 +446,16 @@ async function refreshProfile() {
     document.querySelector("#signUpLink").hidden = true;
     profileMenu.hidden = false;
     profileMenuName.textContent = displayName;
-    profileMenuAvatar.textContent = displayName.slice(0, 1).toUpperCase();
+    profileMenuAvatar.replaceChildren();
+    profileMenuAvatar.classList.toggle("has-image", Boolean(profile.avatar_url));
+    if (profile.avatar_url) {
+      const avatarImage = document.createElement("img");
+      avatarImage.src = profile.avatar_url;
+      avatarImage.alt = "";
+      profileMenuAvatar.append(avatarImage);
+    } else {
+      profileMenuAvatar.textContent = displayName.slice(0, 1).toUpperCase();
+    }
     if (profileMenuEmail) profileMenuEmail.textContent = profile.email || "-";
     document.querySelector("#profileMenuNameDetail").textContent = displayName;
     mobileAccountLink.textContent = "Profil";
@@ -856,6 +891,13 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     first.focus();
   }
+});
+
+const chat = createChat(() => profile, (error) => showToast(error.message));
+const vendorDialog = createVendorDialog({
+  getProfile: async () => profile,
+  openChat: (options) => chat.openWithVendor(options),
+  onError: (error) => showToast(error.message),
 });
 
 document.querySelector("#dateInput").min = localDateString();

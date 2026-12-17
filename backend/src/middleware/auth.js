@@ -1,9 +1,10 @@
 import { ApiError, createSupabaseClient } from "../lib/supabase.js";
 
-const FULL_PROFILE_COLUMNS = "id, username, full_name, phone, address, bio, role";
-const MIN_PROFILE_COLUMNS = "id, full_name, role";
+export const FULL_PROFILE_COLUMNS = "id, username, full_name, phone, address, bio, role, avatar_url";
+const MEDIUM_PROFILE_COLUMNS = "id, username, full_name, phone, address, bio, role";
+export const MIN_PROFILE_COLUMNS = "id, full_name, role";
 
-function isMissingColumnError(error) {
+export function isMissingColumnError(error) {
   if (!error) return false;
   return error.code === "42703"
     || error.code === "PGRST204"
@@ -16,7 +17,7 @@ function canRetryWithoutOptionalColumns(error) {
     || error?.code === "23514";
 }
 
-function profileFromUser(user) {
+export function profileFromUser(user) {
   const metadata = user.user_metadata || {};
   const emailPrefix = user.email?.split("@")[0] || "user";
   return {
@@ -26,11 +27,12 @@ function profileFromUser(user) {
     phone: metadata.phone || null,
     address: metadata.address || null,
     bio: metadata.bio || null,
+    avatar_url: metadata.avatar_url || null,
     role: metadata.role === "vendor" ? "vendor" : "customer",
   };
 }
 
-function normalizeProfile(row) {
+export function normalizeProfile(row) {
   return {
     id: row.id,
     username: row.username ?? null,
@@ -38,6 +40,7 @@ function normalizeProfile(row) {
     phone: row.phone ?? null,
     address: row.address ?? null,
     bio: row.bio ?? null,
+    avatar_url: row.avatar_url ?? null,
     role: row.role ?? "customer",
   };
 }
@@ -49,7 +52,14 @@ async function selectProfile(client, userId) {
     .eq("id", userId)
     .maybeSingle();
 
-  // Migrasi lama belum punya kolom username/phone/address/bio.
+  // Migrasi lama belum punya avatar_url / username / phone / address / bio.
+  if (isMissingColumnError(result.error)) {
+    result = await client
+      .from("profiles")
+      .select(MEDIUM_PROFILE_COLUMNS)
+      .eq("id", userId)
+      .maybeSingle();
+  }
   if (isMissingColumnError(result.error)) {
     result = await client
       .from("profiles")
@@ -65,7 +75,7 @@ async function selectProfile(client, userId) {
   return result.data ? normalizeProfile(result.data) : null;
 }
 
-async function insertProfile(client, user) {
+export async function insertProfile(client, user) {
   const metadata = user.user_metadata || {};
   const emailPrefix = user.email?.split("@")[0] || "user";
   const defaultUsername = metadata.username || `${emailPrefix}_${user.id.slice(0, 6)}`;
@@ -74,19 +84,32 @@ async function insertProfile(client, user) {
     full_name: metadata.full_name || defaultUsername,
     role: metadata.role || "customer",
   };
+  const legacyProfile = {
+    ...baseProfile,
+    username: defaultUsername,
+    phone: metadata.phone || null,
+    address: metadata.address || null,
+    bio: metadata.bio || null,
+  };
+  const fullProfile = {
+    ...legacyProfile,
+    avatar_url: metadata.avatar_url || null,
+  };
 
   let result = await client
     .from("profiles")
-    .upsert({
-      ...baseProfile,
-      username: defaultUsername,
-      phone: metadata.phone || null,
-      address: metadata.address || null,
-      bio: metadata.bio || null,
-    })
+    .upsert(fullProfile)
     .select(FULL_PROFILE_COLUMNS)
     .single();
 
+  // Kolom avatar_url belum ada di migrasi lama: coba tanpa kolom tersebut.
+  if (canRetryWithoutOptionalColumns(result.error)) {
+    result = await client
+      .from("profiles")
+      .upsert(legacyProfile)
+      .select(MEDIUM_PROFILE_COLUMNS)
+      .single();
+  }
   if (canRetryWithoutOptionalColumns(result.error)) {
     result = await client
       .from("profiles")

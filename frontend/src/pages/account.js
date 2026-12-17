@@ -20,6 +20,8 @@ import {
   saveMyVendor,
 } from "../services/vendors.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
+import { uploadImage } from "../services/media.js";
+import { createChat } from "../ui/chat.js";
 
 const authCard = document.querySelector("#authCard");
 const accountDashboard = document.querySelector("#accountDashboard");
@@ -44,6 +46,9 @@ const savedVendorList = document.querySelector("#savedVendorList");
 const customerOrderCount = document.querySelector("#customerOrderCount");
 const customerQuoteCount = document.querySelector("#customerQuoteCount");
 const customerFavoriteCount = document.querySelector("#customerFavoriteCount");
+const avatarInput = document.querySelector("#avatarInput");
+const avatarUploadButton = document.querySelector("#avatarUploadButton");
+const profileAvatarPreview = document.querySelector("#profileAvatarPreview");
 const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
 
 function showTab() {
@@ -337,6 +342,55 @@ try {
 } catch (error) {
   console.error("Email tersimpan tidak dapat dibaca:", error);
 }
+const chat = createChat(getCurrentProfile, (error) => {
+  profileStatus.textContent = `Pesan gagal: ${error.message}`;
+});
+document.querySelector("#customerChatFeature").addEventListener("click", (event) => {
+  event.preventDefault();
+  chat.open();
+});
+document.querySelector("#vendorChatFeature").addEventListener("click", (event) => {
+  event.preventDefault();
+  chat.open();
+});
+
+avatarInput.addEventListener("change", () => {
+  const file = avatarInput.files?.[0];
+  if (!file) return;
+  const image = document.createElement("img");
+  image.src = URL.createObjectURL(file);
+  image.alt = "";
+  profileAvatarPreview.replaceChildren(image);
+});
+
+avatarUploadButton.addEventListener("click", async () => {
+  const file = avatarInput.files?.[0];
+  if (!file) {
+    profileStatus.textContent = "Pilih gambar terlebih dahulu.";
+    return;
+  }
+  avatarUploadButton.disabled = true;
+  profileStatus.textContent = "Mengunggah foto profil...";
+  try {
+    const avatarUrl = await uploadImage(file, "avatars");
+    const data = new FormData(profileForm);
+    const profile = await updateCurrentProfile({
+      username: data.get("username"),
+      full_name: data.get("full_name"),
+      phone: data.get("phone"),
+      address: data.get("address"),
+      bio: data.get("bio"),
+      avatar_url: avatarUrl,
+    });
+    displayProfile(profile);
+    profileStatus.textContent = "Foto profil berhasil disimpan.";
+  } catch (error) {
+    profileStatus.textContent = `Gagal menyimpan foto profil: ${error.message}`;
+  } finally {
+    avatarUploadButton.disabled = false;
+  }
+});
+
 showTab();
 getCurrentProfile()
   .then(async (profile) => {
@@ -378,6 +432,18 @@ async function ensureVendorProfile(profile) {
   profileStatus.textContent = "Data usaha dari pendaftaran berhasil disiapkan. Profil dapat ditinjau di dashboard vendor.";
 }
 
+function setAvatarElement(element, profile, name) {
+  element.replaceChildren();
+  if (profile?.avatar_url) {
+    const image = document.createElement("img");
+    image.src = profile.avatar_url;
+    image.alt = "";
+    element.append(image);
+  } else {
+    element.textContent = String(name ?? "V").slice(0, 1).toUpperCase();
+  }
+}
+
 function displayProfile(profile) {
   const accountRole = profile.role === "vendor" ? "Pemilik vendor" : "Pelanggan";
   const isVendor = profile.role === "vendor";
@@ -395,7 +461,7 @@ function displayProfile(profile) {
   document.querySelector("#profileRole").textContent = accountRole;
   document.querySelector("#sidebarUserName").textContent = profile.full_name;
   document.querySelector("#sidebarUserRole").textContent = accountRole;
-  document.querySelector("#sidebarAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+  setAvatarElement(document.querySelector("#sidebarAvatar"), profile, profile.full_name);
   document.querySelector("#sidebarVendorLink").hidden = profile.role !== "vendor";
   document.querySelector("#customerMetrics").hidden = profile.role !== "customer";
   document.querySelectorAll(".customer-dashboard-link").forEach((link) => {
@@ -405,7 +471,8 @@ function displayProfile(profile) {
   verificationBadge.textContent = profile.email_confirmed ? "Email terverifikasi" : "Email belum terverifikasi";
   verificationBadge.classList.toggle("verified", profile.email_confirmed);
   document.querySelector("#profileRole").classList.toggle("vendor", profile.role === "vendor");
-  document.querySelector("#profileAvatar").textContent = profile.full_name.slice(0, 1).toUpperCase();
+  setAvatarElement(document.querySelector("#profileAvatar"), profile, profile.full_name);
+  setAvatarElement(profileAvatarPreview, profile, profile.full_name);
   document.querySelector("#emailVerificationStatus").textContent = profile.email_confirmed
     ? "Email terverifikasi"
     : "Email belum terverifikasi";

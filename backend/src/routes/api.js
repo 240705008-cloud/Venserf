@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { isMissingColumnError, requireAuth, requireRole } from "../middleware/auth.js";
 import {
   ApiError,
   createSupabaseClient,
@@ -43,6 +43,107 @@ function requireValidDate(value, label) {
     throw new ApiError(400, `${label} tidak valid.`);
   }
   return value;
+}
+
+// Opsional: null/undefined/'' menjadi null, string lain dipangkas dan dibatasi panjangnya.
+function optionalText(value, label, maxLength) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || value.trim().length > maxLength) {
+    throw new ApiError(400, `${label} maksimal ${maxLength} karakter.`);
+  }
+  return value.trim() || null;
+}
+
+function optionalUrl(value, label, maxLength = 1000) {
+  const url = optionalText(value, label, maxLength);
+  if (url && !/^https?:\/\/\S+$/i.test(url)) {
+    throw new ApiError(400, `${label} harus menggunakan http atau https.`);
+  }
+  return url;
+}
+
+function requireImageUrl(value, label) {
+  const url = optionalUrl(value, label);
+  if (!url) throw new ApiError(400, `${label} wajib diisi.`);
+  return url;
+}
+
+function requireRating(value) {
+  const rating = Number(value);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new ApiError(400, "Rating harus berupa bilangan bulat 1 sampai 5.");
+  }
+  return rating;
+}
+
+function optionalPosition(value) {
+  if (value === undefined || value === null || value === "") return 0;
+  const position = Number(value);
+  if (!Number.isSafeInteger(position) || position < 0) {
+    throw new ApiError(400, "Posisi gambar harus berupa bilangan bulat nol atau lebih.");
+  }
+  return position;
+}
+
+const VENDOR_CONTACT_COLUMNS = "whatsapp, contact_email, instagram, telegram, tiktok, website, logo_url";
+const CONVERSATION_COLUMNS = "id, customer_id, vendor_id, service_id, order_id, created_at, updated_at";
+
+function pickVendorContacts(row) {
+  return {
+    whatsapp: row?.whatsapp ?? null,
+    contact_email: row?.contact_email ?? null,
+    instagram: row?.instagram ?? null,
+    telegram: row?.telegram ?? null,
+    tiktok: row?.tiktok ?? null,
+    website: row?.website ?? null,
+    logo_url: row?.logo_url ?? null,
+  };
+}
+
+function serviceVendorIds(service) {
+  const linked = service?.services;
+  return (Array.isArray(linked) ? linked : [linked]).map((item) => item?.vendor_id);
+}
+
+// Pesanan selesai milik user yang memuat layanan dari vendor tertentu.
+async function findCompletedVendorOrder(client, userId, vendorId, orderId = null) {
+  let query = client
+    .from("event_orders")
+    .select("id")
+    .eq("customer_id", userId)
+    .eq("status", "completed");
+  if (orderId !== null) query = query.eq("id", orderId);
+  else query = query.order("created_at", { ascending: false }).limit(100);
+
+  const orders = getDataOrThrow(await query);
+  for (const order of orders) {
+    const items = getDataOrThrow(await client
+      .from("order_items")
+      .select("id, services!inner(vendor_id)")
+      .eq("order_id", order.id));
+    if (items.some((item) => serviceVendorIds(item).includes(vendorId))) return order;
+  }
+  return null;
+}
+
+// Peserta percakapan = pelanggan pemilik atau owner vendor.
+async function getConversationForParticipant(req, conversationId) {
+  const conversation = getDataOrThrow(await req.supabase
+    .from("conversations")
+    .select("id, customer_id, vendor_id, service_id, order_id")
+    .eq("id", conversationId)
+    .maybeSingle());
+  if (!conversation) throw new ApiError(404, "Percakapan tidak ditemukan.");
+
+  const vendor = getDataOrThrow(await req.supabase
+    .from("vendors")
+    .select("id, owner_id")
+    .eq("id", conversation.vendor_id)
+    .maybeSingle());
+  if (conversation.customer_id !== req.user.id && vendor?.owner_id !== req.user.id) {
+    throw new ApiError(403, "Anda bukan peserta percakapan ini.");
+  }
+  return conversation;
 }
 
 async function requireVendor(req) {
@@ -91,11 +192,104 @@ router.get("/vendors", asyncRoute(async (_req, res) => {
   const client = createSupabaseClient();
   const result = await client
     .from("vendors")
-    .select("id, name, category_id, location, description, is_verified, service_categories(name), services!inner(id, name, price, price_unit, minimum_order, image_url, is_active), reviews(rating)")
+    .select("id, name, logo_url, category_id, location, description, is_verified, service_categories(name), services!inner(id, name, price, price_unit, minimum_order, image_url, is_active), reviews(rating)")
     .eq("is_active", true)
     .eq("services.is_active", true)
     .order("name");
   res.json(getDataOrThrow(result));
+}));
+
+// Detail vendor: data dasar + galeri layanan + ulasan (dengan identitas pelanggan).
+router.get("/vendors/:id", asyncRoute(async (req, res) => {
+  const client = createSupabaseClient();
+  const vendorId = requirePositiveInteger(req.params.id, "ID vendor");
+  const vendor = getDataOrThrow(await client
+    .from("vendors")
+    .select(`id, name, category_id, location, description, phone, is_verified, is_active, ${VENDOR_CONTACT_COLUMNS}, service_categories(name)`)
+    .eq("id", vendorId)
+    .maybeSingle());
+  if (!vendor) throw new ApiError(404, "Vendor tidak ditemukan.");
+
+  const services = getDataOrThrow(await client
+    .from("services")
+    .select("id, name, description, price, price_unit, minimum_order, image_url")
+    .eq("vendor_id", vendorId)
+    .eq("is_active", true)
+    .order("name"));
+
+  let imagesByService = new Map();
+  if (services.length) {
+    const images = getDataOrThrow(await client
+      .from("service_images")
+      .select("id, service_id, image_url, caption, position")
+      .in("service_id", services.map((service) => service.id))
+      .order("position"));
+    imagesByService = images.reduce((groups, image) => {
+      if (!groups.has(image.service_id)) groups.set(image.service_id, []);
+      groups.get(image.service_id).push({
+        id: image.id,
+        image_url: image.image_url,
+        caption: image.caption ?? null,
+        position: image.position,
+      });
+      return groups;
+    }, new Map());
+  }
+
+  // RPC security definer dipakai karena event_orders/profiles tidak bisa dibaca publik.
+  const reviewRows = getDataOrThrow(await client.rpc("get_vendor_reviews", {
+    p_vendor_id: vendorId,
+  }));
+  const reviews = reviewRows.map((row) => ({
+    id: row.id,
+    rating: row.rating,
+    title: row.title ?? null,
+    comment: row.comment ?? null,
+    image_url: row.image_url ?? null,
+    created_at: row.created_at,
+    customer: {
+      full_name: row.customer_full_name,
+      avatar_url: row.customer_avatar_url ?? null,
+    },
+  }));
+
+  res.json({
+    vendor: {
+      ...vendor,
+      services: services.map((service) => ({
+        id: service.id,
+        name: service.name,
+        description: service.description ?? null,
+        price: service.price,
+        price_unit: service.price_unit,
+        minimum_order: service.minimum_order,
+        image_url: service.image_url ?? null,
+        service_images: imagesByService.get(service.id) ?? [],
+      })),
+      reviews,
+    },
+  });
+}));
+
+// Daftar ulasan vendor, lengkap dengan identitas pelanggan.
+router.get("/reviews", asyncRoute(async (req, res) => {
+  const client = createSupabaseClient();
+  const vendorId = requirePositiveInteger(req.query.vendorId, "ID vendor");
+  const rows = getDataOrThrow(await client.rpc("get_vendor_reviews", {
+    p_vendor_id: vendorId,
+  }));
+  res.json(rows.map((row) => ({
+    id: row.id,
+    rating: row.rating,
+    title: row.title ?? null,
+    comment: row.comment ?? null,
+    image_url: row.image_url ?? null,
+    created_at: row.created_at,
+    customer: {
+      full_name: row.customer_full_name,
+      avatar_url: row.customer_avatar_url ?? null,
+    },
+  })));
 }));
 
 router.get("/slots", asyncRoute(async (req, res) => {
@@ -135,6 +329,7 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
     phone: req.profile.phone,
     address: req.profile.address,
     bio: req.profile.bio,
+    avatar_url: req.profile.avatar_url ?? null,
     role: req.profile.role,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
@@ -145,12 +340,23 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
 });
 
 protectedRouter.put("/auth/profile", requireAuth, asyncRoute(async (req, res) => {
-  const result = await req.supabase
+  const payload = validateProfile(req.body ?? {});
+  let result = await req.supabase
     .from("profiles")
-    .update(validateProfile(req.body ?? {}))
+    .update(payload)
     .eq("id", req.user.id)
-    .select("id, username, full_name, phone, address, bio, role")
+    .select("id, username, full_name, phone, address, bio, role, avatar_url")
     .single();
+  // Fallback untuk database yang belum punya kolom avatar_url.
+  if (isMissingColumnError(result.error)) {
+    const { avatar_url: _avatarUrl, ...legacyPayload } = payload;
+    result = await req.supabase
+      .from("profiles")
+      .update(legacyPayload)
+      .eq("id", req.user.id)
+      .select("id, username, full_name, phone, address, bio, role")
+      .single();
+  }
   if (result.error?.code === "23505") {
     throw new ApiError(409, "Username sudah digunakan.");
   }
@@ -468,6 +674,296 @@ protectedRouter.post("/vendor/quotations", requireAuth, requireRole("vendor"), a
     .select("id")
     .single();
   res.status(201).json(getDataOrThrow(result));
+}));
+
+// Ulasan: order_id opsional. Tanpa order_id, pesanan completed terbaru untuk
+// vendor dicari otomatis; dengan order_id, tetap divalidasi kepemilikan/statusnya.
+protectedRouter.post("/reviews", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
+  const input = req.body ?? {};
+  const vendorId = requirePositiveInteger(input.vendor_id, "ID vendor");
+  const rating = requireRating(input.rating);
+  const rawOrderId = input.order_id;
+  const orderId = rawOrderId === undefined || rawOrderId === null || rawOrderId === ""
+    ? null
+    : requirePositiveInteger(rawOrderId, "ID pesanan");
+
+  const order = await findCompletedVendorOrder(req.supabase, req.user.id, vendorId, orderId);
+  if (!order) {
+    throw new ApiError(400, "Anda belum memiliki pesanan selesai dengan vendor ini.");
+  }
+  const vendor = getDataOrThrow(await req.supabase
+    .from("vendors").select("id").eq("id", vendorId).maybeSingle());
+  if (!vendor) throw new ApiError(404, "Vendor tidak ditemukan.");
+
+  const result = await req.supabase
+    .from("reviews")
+    .insert({
+      order_id: order.id,
+      vendor_id: vendorId,
+      rating,
+      title: optionalText(input.title, "Judul ulasan", 120),
+      comment: optionalText(input.comment, "Komentar", 1000),
+      image_url: optionalText(input.image_url, "URL gambar", 1000),
+    })
+    .select("id")
+    .single();
+  res.status(201).json(getDataOrThrow(result));
+}));
+
+// Kanal kontak vendor dipakai kartu profil dan halaman publik vendor.
+protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const result = await req.supabase
+    .from("vendors")
+    .select(VENDOR_CONTACT_COLUMNS)
+    .eq("owner_id", req.user.id)
+    .maybeSingle();
+  res.json(pickVendorContacts(getDataOrThrow(result)));
+}));
+
+protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const input = req.body ?? {};
+  const contacts = {
+    whatsapp: optionalText(input.whatsapp, "WhatsApp", 200),
+    contact_email: optionalText(input.contact_email, "Email kontak", 200),
+    instagram: optionalText(input.instagram, "Instagram", 200),
+    telegram: optionalText(input.telegram, "Telegram", 200),
+    tiktok: optionalText(input.tiktok, "Tiktok", 200),
+    website: optionalText(input.website, "Situs web", 200),
+    logo_url: optionalText(input.logo_url, "URL logo", 1000),
+  };
+
+  const existing = getDataOrThrow(await req.supabase
+    .from("vendors").select("id").eq("owner_id", req.user.id).maybeSingle());
+
+  let result;
+  if (existing) {
+    result = await req.supabase
+      .from("vendors")
+      .update(contacts)
+      .eq("id", existing.id)
+      .eq("owner_id", req.user.id)
+      .select(VENDOR_CONTACT_COLUMNS)
+      .single();
+  } else {
+    // Belum punya vendor: buat profil minimum agar kontak bisa disimpan.
+    const category = getDataOrThrow(await req.supabase
+      .from("service_categories").select("id").order("id").limit(1).maybeSingle());
+    if (!category) throw new ApiError(409, "Kategori layanan belum tersedia.");
+    result = await req.supabase
+      .from("vendors")
+      .insert({
+        ...contacts,
+        owner_id: req.user.id,
+        name: (req.profile?.full_name || "Vendor Venserf").slice(0, 120),
+        category_id: category.id,
+        location: (req.profile?.address || "-").slice(0, 160),
+      })
+      .select(VENDOR_CONTACT_COLUMNS)
+      .single();
+  }
+  res.json(pickVendorContacts(getDataOrThrow(result)));
+}));
+
+protectedRouter.get("/vendor/services/:id/images", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const vendor = await requireVendor(req);
+  const serviceId = requirePositiveInteger(req.params.id, "ID layanan");
+  const service = getDataOrThrow(await req.supabase
+    .from("services")
+    .select("id")
+    .eq("id", serviceId)
+    .eq("vendor_id", vendor.id)
+    .maybeSingle());
+  if (!service) throw new ApiError(404, "Layanan tidak ditemukan.");
+
+  const result = await req.supabase
+    .from("service_images")
+    .select("id, image_url, caption, position")
+    .eq("service_id", serviceId)
+    .order("position");
+  res.json(getDataOrThrow(result));
+}));
+
+protectedRouter.put("/vendor/services/:id/images", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const vendor = await requireVendor(req);
+  const serviceId = requirePositiveInteger(req.params.id, "ID layanan");
+  const service = getDataOrThrow(await req.supabase
+    .from("services")
+    .select("id")
+    .eq("id", serviceId)
+    .eq("vendor_id", vendor.id)
+    .maybeSingle());
+  if (!service) throw new ApiError(404, "Layanan tidak ditemukan.");
+
+  const input = req.body ?? {};
+  if (!Array.isArray(input.images) || input.images.length < 1 || input.images.length > 10) {
+    throw new ApiError(400, "Gambar layanan harus berisi 1 sampai 10 item.");
+  }
+  const images = input.images.map((image, index) => ({
+    service_id: serviceId,
+    image_url: requireImageUrl(image?.image_url, `URL gambar ke-${index + 1}`),
+    caption: optionalText(image?.caption, `Keterangan gambar ke-${index + 1}`, 200),
+    position: optionalPosition(image?.position),
+  }));
+
+  // Transaksi manual: hapus galeri lama lalu masukkan daftar baru.
+  // getDataOrThrow memastikan kegagalan dilempar sebagai ApiError.
+  getDataOrThrow(await req.supabase
+    .from("service_images").delete().eq("service_id", serviceId));
+  const result = await req.supabase
+    .from("service_images")
+    .insert(images)
+    .select("id, image_url, caption, position")
+    .order("position");
+  res.json(getDataOrThrow(result));
+}));
+
+protectedRouter.get("/conversations", requireAuth, asyncRoute(async (req, res) => {
+  // RPC security definer mengambil nama peserta yang tidak bisa dibaca langsung
+  // oleh pelanggan/vendor karena RLS pada profiles.
+  const summaries = getDataOrThrow(await req.supabase.rpc("get_conversation_summaries", {
+    p_user_id: req.user.id,
+  }));
+  const ids = summaries.map((conversation) => conversation.id);
+
+  const messages = ids.length
+    ? getDataOrThrow(await req.supabase
+      .from("messages")
+      .select("id, conversation_id, sender_id, body, read_at, created_at")
+      .in("conversation_id", ids)
+      .order("created_at", { ascending: false }))
+    : [];
+
+  const stats = messages.reduce((groups, message) => {
+    if (!groups.has(message.conversation_id)) {
+      groups.set(message.conversation_id, { last: null, unread: 0 });
+    }
+    const group = groups.get(message.conversation_id);
+    if (!group.last) {
+      group.last = {
+        body: message.body,
+        created_at: message.created_at,
+        sender_id: message.sender_id,
+      };
+    }
+    if (message.read_at === null && message.sender_id !== req.user.id) {
+      group.unread += 1;
+    }
+    return groups;
+  }, new Map());
+
+  res.json(summaries.map((conversation) => {
+    const group = stats.get(conversation.id) ?? { last: null, unread: 0 };
+    return {
+      ...conversation,
+      customer_name: conversation.customer_name,
+      vendor_name: conversation.vendor_name ?? null,
+      service_name: conversation.service_name ?? null,
+      last_message: group.last,
+      unread_count: group.unread,
+    };
+  }));
+}));
+
+protectedRouter.post("/conversations", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
+  const input = req.body ?? {};
+  const vendorId = requirePositiveInteger(input.vendorId, "ID vendor");
+  const serviceId = input.serviceId === undefined || input.serviceId === null || input.serviceId === ""
+    ? null
+    : requirePositiveInteger(input.serviceId, "ID layanan");
+  const orderId = input.orderId === undefined || input.orderId === null || input.orderId === ""
+    ? null
+    : requirePositiveInteger(input.orderId, "ID pesanan");
+
+  const vendor = getDataOrThrow(await req.supabase
+    .from("vendors").select("id, is_active").eq("id", vendorId).maybeSingle());
+  if (!vendor || !vendor.is_active) {
+    throw new ApiError(404, "Vendor tidak ditemukan atau tidak aktif.");
+  }
+  if (serviceId !== null) {
+    const service = getDataOrThrow(await req.supabase
+      .from("services").select("id").eq("id", serviceId).eq("vendor_id", vendorId).maybeSingle());
+    if (!service) throw new ApiError(404, "Layanan tidak ditemukan untuk vendor ini.");
+  }
+  if (orderId !== null) {
+    const order = getDataOrThrow(await req.supabase
+      .from("event_orders")
+      .select("id")
+      .eq("id", orderId)
+      .eq("customer_id", req.user.id)
+      .maybeSingle());
+    if (!order) throw new ApiError(404, "Pesanan tidak ditemukan.");
+    const items = getDataOrThrow(await req.supabase
+      .from("order_items")
+      .select("id, services!inner(vendor_id)")
+      .eq("order_id", orderId));
+    if (!items.some((item) => serviceVendorIds(item).includes(vendorId))) {
+      throw new ApiError(400, "Pesanan bukan milik vendor ini.");
+    }
+  }
+
+  let query = req.supabase
+    .from("conversations")
+    .select(CONVERSATION_COLUMNS)
+    .eq("customer_id", req.user.id)
+    .eq("vendor_id", vendorId);
+  query = serviceId === null ? query.is("service_id", null) : query.eq("service_id", serviceId);
+  query = orderId === null ? query.is("order_id", null) : query.eq("order_id", orderId);
+  const existing = getDataOrThrow(await query.maybeSingle());
+  if (existing) {
+    res.json(existing);
+    return;
+  }
+
+  const result = await req.supabase
+    .from("conversations")
+    .insert({
+      customer_id: req.user.id,
+      vendor_id: vendorId,
+      service_id: serviceId,
+      order_id: orderId,
+    })
+    .select(CONVERSATION_COLUMNS)
+    .single();
+  res.status(201).json(getDataOrThrow(result));
+}));
+
+protectedRouter.get("/conversations/:id/messages", requireAuth, asyncRoute(async (req, res) => {
+  const conversationId = requirePositiveInteger(req.params.id, "ID percakapan");
+  await getConversationForParticipant(req, conversationId);
+  const result = await req.supabase
+    .from("messages")
+    .select("id, sender_id, body, read_at, created_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+  res.json(getDataOrThrow(result));
+}));
+
+protectedRouter.post("/conversations/:id/messages", requireAuth, asyncRoute(async (req, res) => {
+  const conversationId = requirePositiveInteger(req.params.id, "ID percakapan");
+  await getConversationForParticipant(req, conversationId);
+  const result = await req.supabase
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      sender_id: req.user.id,
+      body: requireText(req.body?.body, "Pesan", 2000),
+    })
+    .select("id, sender_id, body, read_at, created_at")
+    .single();
+  res.status(201).json(getDataOrThrow(result));
+}));
+
+protectedRouter.patch("/conversations/:id/read", requireAuth, asyncRoute(async (req, res) => {
+  const conversationId = requirePositiveInteger(req.params.id, "ID percakapan");
+  await getConversationForParticipant(req, conversationId);
+  getDataOrThrow(await req.supabase
+    .from("messages")
+    .update({ read_at: new Date().toISOString() })
+    .eq("conversation_id", conversationId)
+    .neq("sender_id", req.user.id)
+    .is("read_at", null)
+    .select("id"));
+  res.status(204).end();
 }));
 
 router.use(protectedRouter);

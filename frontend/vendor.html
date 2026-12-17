@@ -81,6 +81,7 @@
           <a href="#vendorCalendar">Kalender</a>
           <a href="#vendorBookings">Pemesanan</a>
           <a href="#vendorRfqs">Permintaan penawaran</a>
+          <a href="#vendorChats">Pesan</a>
         </nav>
         <div class="sidebar-footer">
           <a href="/">Jelajahi marketplace</a>
@@ -110,6 +111,22 @@
           <label>Lokasi<input name="location" required maxlength="160" /></label>
           <label>Telepon<input name="phone" type="tel" maxlength="40" /></label>
           <label class="admin-full">Deskripsi<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+          <div class="upload-card admin-full">
+            <div class="profile-upload-row">
+              <div class="profile-avatar" id="vendorLogoPreview" aria-hidden="true">V</div>
+              <div><strong>Logo vendor</strong><span class="upload-hint">JPG, PNG, atau WebP · maksimal 5 MB. Muncul di kartu vendor.</span></div>
+            </div>
+            <input type="file" id="vendorLogoInput" accept="image/jpeg,image/png,image/webp" aria-label="Pilih logo vendor" />
+            <button type="button" class="primary-button" id="vendorLogoUploadButton">Unggah logo</button>
+          </div>
+          <div class="contact-grid admin-full">
+            <label>WhatsApp<input name="whatsapp" type="tel" placeholder="0812... atau +62..." /></label>
+            <label>Email kontak<input name="contact_email" type="email" placeholder="halo@usaha.id" /></label>
+            <label>Instagram<input name="instagram" placeholder="username tanpa @" /></label>
+            <label>Telegram<input name="telegram" placeholder="username tanpa @" /></label>
+            <label>TikTok<input name="tiktok" placeholder="username tanpa @" /></label>
+            <label>Website<input name="website" placeholder="https://..." /></label>
+          </div>
           <button class="primary-button admin-full" type="submit">Simpan profil</button>
         </form>
       </section>
@@ -122,6 +139,17 @@
           <label>Satuan harga<input name="price_unit" required maxlength="30" placeholder="paket / porsi / sesi" /></label>
           <label>Minimum pesanan<input name="minimum_order" type="number" min="1" value="1" required /></label>
           <label class="admin-full">Deskripsi<textarea name="description" rows="2"></textarea></label>
+          <div class="admin-full">
+            <div class="upload-card">
+              <strong>Galeri promosi paket</strong>
+              <span class="upload-hint">Tambahkan 4–10 foto per paket (JPG/PNG/WebP, maksimal 5 MB per foto). Gunakan tombol cover untuk menentukan foto utama.</span>
+              <input type="file" id="serviceGalleryInput" accept="image/jpeg,image/png,image/webp" multiple aria-label="Pilih foto paket" />
+              <button type="button" class="primary-button" id="serviceGalleryAddButton">Tambah foto</button>
+            </div>
+            <div class="gallery-editor" id="serviceGalleryEditor"></div>
+            <p class="upload-hint" id="serviceGalleryCount">0 foto tersimpan</p>
+            <button type="button" class="text-button" id="serviceGallerySaveButton">Simpan susunan galeri</button>
+          </div>
           <div class="admin-actions admin-full">
             <button class="primary-button" type="submit">Simpan layanan</button>
             <button class="text-button" id="cancelServiceEdit" type="button" hidden>Batal</button>
@@ -146,6 +174,11 @@
       <section class="admin-panel dashboard-panel" id="vendorRfqs">
         <h2>Permintaan penawaran (RFQ)</h2>
         <div id="rfqInbox" class="admin-vendor-list">Memuat...</div>
+      </section>
+      <section class="admin-panel dashboard-panel" id="vendorChats">
+        <h2>Pesan pelanggan</h2>
+        <p class="upload-hint">Balas pertanyaan calon penyewa langsung di dalam platform. Tautan WhatsApp, Gmail, dan Instagram tersedia di profil vendor Anda.</p>
+        <div class="admin-actions"><button type="button" class="primary-button" id="vendorOpenChat">Buka inbox pesan</button></div>
       </section>
       </div>
     </main>

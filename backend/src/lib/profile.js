@@ -15,16 +15,34 @@ function optionalProfileText(value, label, maxLength) {
   return value.trim() || null;
 }
 
+// Avatar opsional: null/'' dinormalisasi menjadi null, URL harus http/https.
+function optionalAvatarUrl(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > 1000) {
+    throw new ApiError(400, "URL avatar maksimal 1000 karakter.");
+  }
+  const url = value.trim();
+  if (!/^https?:\/\/\S+$/i.test(url)) {
+    throw new ApiError(400, "URL avatar harus menggunakan http atau https.");
+  }
+  return url;
+}
+
 export function validateProfile(input) {
   const username = requireProfileText(input.username, "Username", 30).toLowerCase();
   if (!/^[a-z0-9_]{3,30}$/.test(username)) {
     throw new ApiError(400, "Username harus 3–30 karakter, hanya huruf, angka, atau garis bawah.");
   }
-  return {
+  const profile = {
     username,
     full_name: requireProfileText(input.full_name, "Nama lengkap", 120),
     phone: optionalProfileText(input.phone, "Nomor telepon", 40),
     address: optionalProfileText(input.address, "Alamat", 240),
     bio: optionalProfileText(input.bio, "Bio", 500),
   };
+  // Hanya sertakan avatar_url bila dikirim klien agar klien lama tetap kompatibel.
+  if (Object.prototype.hasOwnProperty.call(input, "avatar_url")) {
+    profile.avatar_url = optionalAvatarUrl(input.avatar_url);
+  }
+  return profile;
 }

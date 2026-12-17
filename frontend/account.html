@@ -176,7 +176,19 @@
               <div><dt>Username</dt><dd id="profileUsername">Belum diatur</dd></div>
               <div><dt>Email</dt><dd id="profileEmail">-</dd></div>
             </dl>
+            <div class="upload-card profile-upload">
+              <div class="profile-upload-row">
+                <div class="profile-avatar" id="profileAvatarPreview" aria-hidden="true">V</div>
+                <div><strong>Foto profil</strong><span class="upload-hint">JPG, PNG, atau WebP · maksimal 5 MB. Muncul di navbar, profil, dan ulasan.</span></div>
+              </div>
+              <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" aria-label="Pilih foto profil" />
+              <button type="button" class="primary-button" id="avatarUploadButton">Unggah foto profil</button>
+            </div>
             <div id="customerProfileFeatures" class="profile-role-features" aria-label="Fitur pelanggan" hidden>
+              <a class="profile-feature" href="#" id="customerChatFeature">
+                <span class="profile-feature-icon">C</span>
+                <div><strong>Pesan vendor</strong><span>Buka percakapan Venserf</span></div>
+              </a>
               <a class="profile-feature" href="#myBookings">
                 <span class="profile-feature-icon">P</span>
                 <div><strong>Pesanan saya</strong><span>Lihat status pesanan acara</span></div>
@@ -195,6 +207,10 @@
               </a>
             </div>
             <div id="vendorProfileFeatures" class="profile-role-features" aria-label="Fitur pemilik vendor" hidden>
+              <a class="profile-feature" href="#" id="vendorChatFeature">
+                <span class="profile-feature-icon">C</span>
+                <div><strong>Pesan pelanggan</strong><span>Buka percakapan Venserf</span></div>
+              </a>
               <a class="profile-feature" href="/vendor.html#vendorServices">
                 <span class="profile-feature-icon">L</span>
                 <div><strong>Layanan &amp; harga</strong><span>Kelola katalog layanan</span></div>
