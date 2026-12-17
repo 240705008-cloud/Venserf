@@ -41,6 +41,15 @@ const bookingItems = document.querySelector("#bookingItems");
 const bookingTotal = document.querySelector("#bookingTotal");
 const rfqDialog = document.querySelector("#rfqDialog");
 const rfqForm = document.querySelector("#rfqForm");
+const searchToggle = document.querySelector("#searchToggle");
+const searchOverlay = document.querySelector("#searchOverlay");
+const searchOverlayPanel = searchOverlay.querySelector(".search-overlay-panel");
+const overlaySearchForm = document.querySelector("#overlaySearchForm");
+const overlaySearchInput = document.querySelector("#overlaySearchInput");
+const searchSuggestions = document.querySelector("#searchSuggestions");
+const searchResults = document.querySelector("#searchResults");
+const searchResultsLabel = document.querySelector("#searchResultsLabel");
+const searchResultList = document.querySelector("#searchResultList");
 const cartState = restoreCartState();
 let vendors = [];
 let cart = cartState.items;
@@ -48,6 +57,9 @@ let vendorNotes = cartState.vendorNotes;
 let bookingSlots = [];
 let profile = null;
 const favoriteVendorIds = restoreFavoriteVendorIds();
+const popularSearches = ["Katering", "Venue", "Dekorasi", "Pemateri & MC", "Banda Aceh"];
+let searchDebounceId = null;
+let previouslyFocused = null;
 
 function persistCart() {
   return persistCartState(cart, vendorNotes);
@@ -210,7 +222,9 @@ function renderVendors(items) {
 }
 
 async function filterVendors() {
-  const need = document.querySelector("#needInput").value.trim().toLocaleLowerCase("id");
+  const needTerms = normalizeSearchText(document.querySelector("#needInput").value)
+    .split(/\s+/)
+    .filter(Boolean);
   const location = document.querySelector("#locationInput").value.trim().toLocaleLowerCase("id");
   const date = document.querySelector("#dateInput").value;
   let availableServiceIds = null;
@@ -230,8 +244,10 @@ async function filterVendors() {
     const category = vendor.service_categories?.name ?? "";
     const matchesLocation = !location || vendor.location.toLocaleLowerCase("id").includes(location);
     const matchingServices = vendor.services.filter((service) => {
-      const matchesNeed = !need
-        || `${vendor.name} ${category} ${service.name}`.toLocaleLowerCase("id").includes(need);
+      const matchesNeed = !needTerms.length
+        || needTerms.every((term) => normalizeSearchText(
+          `${vendor.name} ${category} ${vendor.location} ${service.name}`,
+        ).includes(term));
       const matchesAvailability = !availableServiceIds || availableServiceIds.has(service.id);
       return matchesNeed && matchesAvailability;
     });
@@ -251,6 +267,140 @@ async function loadVendors() {
     vendorGrid.replaceChildren();
     addText(vendorGrid, "p", "vendor-message vendor-error", `Gagal memuat katalog: ${error.message}`);
   }
+}
+
+function normalizeSearchText(value) {
+  return String(value ?? "").toLocaleLowerCase("id").trim();
+}
+
+function findMatchingVendors(query) {
+  const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  return vendors.filter((vendor) => {
+    const haystack = normalizeSearchText(
+      `${vendor.name} ${vendor.service_categories?.name ?? ""} ${vendor.location} `
+      + vendor.services.map((service) => service.name).join(" "),
+    );
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+function renderSearchSuggestions() {
+  searchSuggestions.replaceChildren();
+  for (const suggestion of popularSearches) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "search-suggestion";
+    button.textContent = suggestion;
+    button.addEventListener("click", () => {
+      overlaySearchInput.value = suggestion;
+      renderSearchResults(suggestion);
+      overlaySearchInput.focus();
+    });
+    searchSuggestions.append(button);
+  }
+}
+
+function renderSearchResults(query) {
+  const keyword = query.trim();
+  if (!keyword) {
+    searchResults.hidden = true;
+    searchResultList.replaceChildren();
+    return;
+  }
+
+  const matches = findMatchingVendors(keyword);
+  searchResults.hidden = false;
+  searchResultsLabel.textContent = `HASIL PENCARIAN — ${matches.length} VENDOR`;
+  searchResultList.replaceChildren();
+
+  if (!matches.length) {
+    addText(
+      searchResultList,
+      "p",
+      "search-empty",
+      `Tidak ada vendor untuk "${keyword}". Coba kata kunci lain atau lihat semua hasil.`,
+    );
+    return;
+  }
+
+  for (const vendor of matches.slice(0, 6)) {
+    const result = document.createElement("button");
+    result.type = "button";
+    result.className = "search-result";
+    result.setAttribute("aria-label", `Tampilkan ${vendor.name} di katalog`);
+
+    const avatar = document.createElement("span");
+    avatar.className = "search-result-avatar";
+    const imageUrl = vendor.services.find((service) => service.image_url)?.image_url;
+    if (imageUrl) {
+      const image = document.createElement("img");
+      image.src = imageUrl;
+      image.alt = "";
+      avatar.append(image);
+    } else {
+      avatar.textContent = vendor.name.slice(0, 1).toLocaleUpperCase("id");
+    }
+    result.append(avatar);
+
+    const info = document.createElement("span");
+    info.className = "search-result-info";
+    addText(info, "strong", "", vendor.name);
+    addText(info, "span", "", `${vendor.service_categories?.name ?? "Vendor"} · ${vendor.location}`);
+    result.append(info);
+    addText(result, "span", "search-result-arrow", "→");
+    result.addEventListener("click", () => applyOverlaySearch(vendor.name));
+    searchResultList.append(result);
+  }
+}
+
+async function applyOverlaySearch(keyword) {
+  const query = keyword.trim();
+  document.querySelector("#needInput").value = query;
+  closeSearchOverlay();
+
+  const button = searchForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  let count;
+  try {
+    count = await filterVendors();
+  } finally {
+    button.disabled = false;
+  }
+  if (count === null) return;
+  showToast(query
+    ? `${count} vendor ditemukan untuk "${query}".`
+    : `${count} vendor ditemukan.`);
+  vendorGrid.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function openSearchOverlay() {
+  if (!searchOverlay.hidden) return;
+  previouslyFocused = document.activeElement;
+  searchOverlay.hidden = false;
+  document.body.style.overflow = "hidden";
+  searchToggle.setAttribute("aria-expanded", "true");
+  overlaySearchInput.value = "";
+  searchResults.hidden = true;
+  searchResultList.replaceChildren();
+  renderSearchSuggestions();
+  window.requestAnimationFrame(() => overlaySearchInput.focus());
+}
+
+function closeSearchOverlay() {
+  if (searchOverlay.hidden) return;
+  searchOverlay.hidden = true;
+  document.body.style.overflow = "";
+  searchToggle.setAttribute("aria-expanded", "false");
+  if (searchDebounceId) {
+    window.clearTimeout(searchDebounceId);
+    searchDebounceId = null;
+  }
+  const target = previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected
+    ? previouslyFocused
+    : searchToggle;
+  target.focus();
+  previouslyFocused = null;
 }
 
 async function refreshProfile() {
@@ -660,9 +810,52 @@ navLinks.addEventListener("click", (event) => {
     menuButton.setAttribute("aria-label", "Buka menu");
   }
 });
-document.querySelector("#searchToggle").addEventListener("click", () => {
-  searchForm.scrollIntoView({ behavior: "smooth" });
-  document.querySelector("#needInput").focus();
+searchToggle.addEventListener("click", openSearchOverlay);
+document.querySelector("#closeSearchOverlay").addEventListener("click", closeSearchOverlay);
+searchOverlay.querySelector("[data-close-search]").addEventListener("click", closeSearchOverlay);
+document.querySelector("#overlayViewAll").addEventListener("click", () => applyOverlaySearch(overlaySearchInput.value));
+
+overlaySearchInput.addEventListener("input", () => {
+  if (searchDebounceId) window.clearTimeout(searchDebounceId);
+  searchResultList.replaceChildren();
+  searchResults.hidden = true;
+  const query = overlaySearchInput.value;
+  searchDebounceId = window.setTimeout(() => {
+    renderSearchResults(query);
+    searchDebounceId = null;
+  }, 120);
+});
+
+overlaySearchForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (searchDebounceId) {
+    window.clearTimeout(searchDebounceId);
+    searchDebounceId = null;
+  }
+  applyOverlaySearch(overlaySearchInput.value);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (searchOverlay.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeSearchOverlay();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [
+    ...searchOverlayPanel.querySelectorAll("button, input, [href], [tabindex]:not([tabindex='-1'])"),
+  ].filter((element) => !element.disabled && element.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 document.querySelector("#dateInput").min = localDateString();

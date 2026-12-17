@@ -37,7 +37,7 @@
           </svg>
           <span id="cartCount">0</span>
         </button>
-        <button class="icon-button" id="searchToggle" aria-label="Cari">
+        <button class="icon-button" id="searchToggle" aria-label="Cari" aria-haspopup="dialog" aria-expanded="false" aria-controls="searchOverlay">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
         </button>
         <a class="text-button" id="signInLink" href="/account.html#login">Masuk</a>
@@ -225,6 +225,36 @@
     </dialog>
 
     <div class="toast" id="toast" role="status"></div>
+
+    <div class="search-overlay" id="searchOverlay" hidden>
+      <div class="search-overlay-backdrop" data-close-search></div>
+      <div class="search-overlay-panel" role="dialog" aria-modal="true" aria-labelledby="searchOverlayTitle">
+        <div class="search-overlay-header">
+          <h2 id="searchOverlayTitle">Cari vendor untuk acaramu</h2>
+          <button type="button" class="search-overlay-close" id="closeSearchOverlay" aria-label="Tutup pencarian">×</button>
+        </div>
+        <form class="search-overlay-form" id="overlaySearchForm" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="overlaySearchInput" type="search" placeholder="Cari katering, venue, dekorasi..." autocomplete="off" aria-label="Cari vendor, layanan, atau lokasi" />
+          <kbd class="search-overlay-esc">ESC</kbd>
+        </form>
+        <div class="search-overlay-body">
+          <div class="search-overlay-section">
+            <span class="search-overlay-label">PENCARIAN POPULER</span>
+            <div class="search-suggestions" id="searchSuggestions"></div>
+          </div>
+          <div class="search-overlay-results" id="searchResults" hidden aria-live="polite">
+            <span class="search-overlay-label" id="searchResultsLabel">HASIL PENCARIAN</span>
+            <div class="search-result-list" id="searchResultList"></div>
+          </div>
+        </div>
+        <div class="search-overlay-footer">
+          <span>Tekan <kbd>Enter</kbd> untuk melihat semua hasil</span>
+          <button type="button" class="search-overlay-view-all" id="overlayViewAll">Lihat semua hasil →</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
