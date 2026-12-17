@@ -1,0 +1,17 @@
+{
+  "name": "Venserf — Semua Vendor Acara, Satu Tempat",
+  "short_name": "Venserf",
+  "description": "Marketplace jasa acara: semua vendor acara dalam satu tempat.",
+  "theme_color": "#1A4335",
+  "background_color": "#FBFaf6",
+  "display": "standalone",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

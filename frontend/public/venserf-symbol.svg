@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Venserf</title>
+  <!-- kilau perayaan -->
+  <path d="M30 2.5 32 9 38.5 11 32 13 30 19.5 28 13 21.5 11 28 9Z" fill="#E5B842"/>
+  <path d="M45 5 46.2 8.2 49.4 9.4 46.2 10.6 45 13.8 43.8 10.6 40.6 9.4 43.8 8.2Z" fill="#E5B842"/>
+  <!-- sapuan hijau medium -->
+  <path d="M23 8C26 12 29 15 31 18" stroke="#2D7A5D" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- pita V hijau tua -->
+  <path d="M6 17h12l14 30 14-30h12L34 60h-4Z" fill="#1A4335"/>
+  <!-- pita dalam yang saling terhubung -->
+  <path d="M19 18 32 49 45 18" stroke="#2D7A5D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 51c1 6 11 6 12-2" stroke="#2D7A5D" stroke-width="4" stroke-linecap="round"/>
+</svg>
