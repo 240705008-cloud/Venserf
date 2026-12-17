@@ -50,21 +50,55 @@ export async function signUp({
   role,
   vendorSignup,
 }) {
+  const signUpOptions = {
+    data: {
+      full_name: fullName,
+      username,
+      phone,
+      role,
+      ...(vendorSignup ? { vendor_signup: vendorSignup } : {}),
+    },
+    emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
+  };
+
   const { data, error } = await getClient().auth.signUp({
     email,
     password,
-    options: {
-      data: {
-        full_name: fullName,
-        username,
-        phone,
-        role,
-        ...(vendorSignup ? { vendor_signup: vendorSignup } : {}),
-      },
-      emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
-    },
+    options: signUpOptions,
   });
-  if (error) throw error;
+
+  // Supabase kadang menyimpan user lebih dulu lalu gagal saat kirim email
+  // (rate limit / confirm email masih aktif). Jangan laporkan sebagai gagal.
+  if (error) {
+    const message = String(error.message ?? "");
+    if (/rate limit|email|confirmation|send mail|smtp/i.test(message)) {
+      try {
+        return await signIn(email, password);
+      } catch (signInError) {
+        return {
+          ...data,
+          session: null,
+          pendingVerification: true,
+          notice: String(signInError.message ?? message),
+        };
+      }
+    }
+    throw error;
+  }
+
+  if (!data.session) {
+    try {
+      return await signIn(email, password);
+    } catch (signInError) {
+      return {
+        ...data,
+        session: null,
+        pendingVerification: true,
+        notice: String(signInError.message ?? ""),
+      };
+    }
+  }
+
   return data;
 }
 

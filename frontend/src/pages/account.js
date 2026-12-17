@@ -65,14 +65,17 @@ function setBusy(form, busy) {
 
 function getAuthErrorMessage(error) {
   const message = String(error?.message ?? "");
+  if (/user not found|akun tidak ditemukan/i.test(message)) {
+    return "Akun dengan email itu belum terdaftar. Coba daftar ulang atau cek ejaan email.";
+  }
   if (/invalid login credentials/i.test(message)) {
-    return "Email atau kata sandi tidak cocok. Jika akun baru, pastikan email sudah diverifikasi. Anda juga dapat memakai Lupa kata sandi.";
+    return "Email atau kata sandi tidak cocok. Coba kata sandi terakhir saat daftar, atau pakai Lupa kata sandi.";
   }
   if (/email not confirmed/i.test(message)) {
-    return "Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email Anda.";
+    return "Email belum diverifikasi. Matikan Confirm email di Supabase > Authentication > Providers > Email, atau buka tautan verifikasi.";
   }
   if (/email rate limit exceeded/i.test(message)) {
-    return "Batas pengiriman email telah tercapai. Tunggu beberapa menit lalu coba daftar lagi.";
+    return "Batas pengiriman email tercapai. Tunggu beberapa menit lalu coba lagi.";
   }
   if (/rate limit/i.test(message)) {
     return "Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.";
@@ -217,9 +220,12 @@ signupForm.addEventListener("submit", async (event) => {
     } else {
       window.location.hash = "#login";
       showTab();
-      status.textContent = role === "vendor"
-        ? "Pendaftaran vendor dibuat. Verifikasi email dari tautan yang kami kirim; profil usaha akan disiapkan setelah verifikasi."
-        : "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
+      loginForm.elements.email.value = String(data.get("email")).trim();
+      status.textContent = result.pendingVerification
+        ? `Akun sudah dibuat dan tersimpan. Masuk dengan email dan kata sandi yang sama.${result.notice ? ` Catatan: ${result.notice}` : ""}`
+        : role === "vendor"
+          ? "Pendaftaran vendor dibuat. Verifikasi email dari tautan yang kami kirim; profil usaha akan disiapkan setelah verifikasi."
+          : "Akun dibuat. Periksa email untuk verifikasi, lalu masuk.";
     }
   } catch (error) {
     const message = getAuthErrorMessage(error);
