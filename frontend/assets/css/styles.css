@@ -27,7 +27,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 
 .navbar {
   height: 78px;
-  padding: 0 6%;
+  padding: 0 clamp(24px, 5.8vw, 92px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -71,7 +71,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   transform: rotate(-5deg);
 }
 .brand-mark + span { text-transform: lowercase; }
-.nav-links { display: flex; gap: 34px; margin-left: 80px; }
+.nav-links { display: flex; gap: clamp(22px, 2vw, 34px); margin-left: 40px; }
 .nav-links a {
   color: var(--ink);
   text-decoration: none;
@@ -141,7 +141,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .hero-glow { position: absolute; width: 280px; height: 280px; border-radius: 50%; border: 1px solid rgba(255,255,255,.07); }
 .hero-glow-left { left: -130px; bottom: -170px; box-shadow: 0 0 0 45px rgba(255,255,255,.018), 0 0 0 90px rgba(255,255,255,.012); }
 .hero-glow-right { right: -150px; top: -170px; box-shadow: 0 0 0 45px rgba(255,255,255,.018), 0 0 0 90px rgba(255,255,255,.012); }
-.hero-content { width: min(1120px, 88%); position: relative; z-index: 2; padding: 64px 0 76px; }
+.hero-content { width: min(1340px, 88%); position: relative; z-index: 2; padding: 58px 0 68px; }
 .eyebrow, .section-kicker {
   font-size: 11px;
   font-weight: 800;
@@ -150,18 +150,18 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 .eyebrow { color: #d5cba9; }
 .hero h1 {
-  margin: 17px 0 13px;
-  font: 800 clamp(42px, 5.2vw, 70px)/1.04 "Manrope", sans-serif;
+  margin: 16px 0 12px;
+  font: 800 clamp(42px, 5.2vw, 80px)/1.04 "Manrope", sans-serif;
   letter-spacing: -3.5px;
 }
 .hero h1 em { color: #f1b89e; font-style: normal; }
-.hero-content > p { margin: 0 auto 35px; max-width: 640px; color: rgba(255,255,255,.82); font-size: 17px; line-height: 1.6; }
+.hero-content > p { margin: 0 auto 32px; max-width: 680px; color: rgba(255,255,255,.82); font-size: 17px; line-height: 1.6; }
 .search-panel {
-  height: 91px;
+  height: 92px;
   display: grid;
-  grid-template-columns: 1.45fr .82fr .82fr 155px;
+  grid-template-columns: 1.45fr .82fr .82fr 190px;
   align-items: center;
-  max-width: 1060px;
+  max-width: 1340px;
   margin: 0 auto;
   padding: 8px;
   background: #fff;
@@ -171,7 +171,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
   color: var(--ink);
   border: 1px solid rgba(24,53,45,.08);
 }
-.search-field { height: 58px; padding: 4px 22px; border-right: 1px solid #e5e7e1; display: flex; flex-direction: column; justify-content: center; }
+.search-field { height: 60px; padding: 4px 22px; border-right: 1px solid #e5e7e1; display: flex; flex-direction: column; justify-content: center; }
 .search-field:nth-of-type(3) { border-right: 0; }
 .search-field > span { font-size: 11px; font-weight: 800; color: #8b948f; margin: 0 0 7px 27px; }
 .search-field div { display: flex; align-items: center; gap: 9px; }
@@ -570,7 +570,15 @@ footer > span { color: #989f9b; font-size: 12px; }
   .menu-button { display: flex; width: 38px; height: 38px; flex-direction: column; justify-content: center; gap: 7px; align-items: end; }
   .nav-links.open { display: flex; position: absolute; left: 0; right: 0; top: 78px; margin: 0; padding: 20px 5%; background: var(--paper); flex-direction: column; gap: 18px; border-bottom: 1px solid var(--line); }
   .mobile-account-link { display: inline; }
-  .search-panel { grid-template-columns: 1.3fr .8fr .8fr 140px; }
+  .search-panel {
+    height: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .search-field { border-bottom: 1px solid #e5e7e1; }
+  .search-field:nth-of-type(2) { border-right: 0; }
+  .search-field:nth-of-type(3) { border-bottom: 0; }
+  .search-button { height: 62px; margin: 8px 0 8px 8px; }
   .category-grid { grid-template-columns: repeat(2, 1fr); }
   .process-section { grid-template-columns: 1fr 1fr; gap: 40px; }
   .business-banner { padding: 40px; }
@@ -593,7 +601,7 @@ footer > span { color: #989f9b; font-size: 12px; }
   .hero-content > p { font-size: 15px; }
   .search-panel { height: auto; grid-template-columns: 1fr; padding: 8px; }
   .search-field { height: 62px; border-right: 0; border-bottom: 1px solid #e5e7e1; }
-  .search-button { height: 58px; margin-top: 8px; }
+  .search-button { height: 58px; margin: 8px 0 0; }
   .category-section, .featured-section { width: 90%; padding-top: 58px; }
   .section-heading h2, .process-copy h2, .business-banner h2 { font-size: 28px; }
   .view-all { display: none; }
