@@ -8,13 +8,37 @@ function getClient() {
   return supabase;
 }
 
+function profileFromSession(user) {
+  const metadata = user.user_metadata ?? {};
+  const emailPrefix = user.email?.split("@")[0] ?? "user";
+  return {
+    id: user.id,
+    username: metadata.username ?? null,
+    full_name: metadata.full_name ?? emailPrefix ?? "Pengguna Venserf",
+    phone: metadata.phone ?? null,
+    address: metadata.address ?? null,
+    bio: metadata.bio ?? null,
+    role: metadata.role === "vendor" ? "vendor" : "customer",
+    email: user.email,
+    email_confirmed: Boolean(user.email_confirmed_at),
+    vendor_signup: metadata.role === "vendor" ? (metadata.vendor_signup ?? null) : null,
+  };
+}
+
 export async function getCurrentProfile() {
   const client = getClient();
   const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
   if (!sessionData.session) return null;
 
-  return apiRequest("/auth/me");
+  try {
+    return await apiRequest("/auth/me");
+  } catch (error) {
+    // Akun Supabase sudah valid. Profil backend boleh gagal sementara
+    // (misal migrasi belum jalan) tanpa menggagalkan login/daftar.
+    console.warn("Gagal memuat profil dari API, memakai data sesi:", error);
+    return profileFromSession(sessionData.session.user);
+  }
 }
 
 export async function signUp({
@@ -26,21 +50,58 @@ export async function signUp({
   role,
   vendorSignup,
 }) {
+  const signUpOptions = {
+    data: {
+      full_name: fullName,
+      username,
+      phone,
+      role,
+      ...(vendorSignup ? { vendor_signup: vendorSignup } : {}),
+    },
+    emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
+  };
+
   const { data, error } = await getClient().auth.signUp({
     email,
     password,
-    options: {
-      data: {
-        full_name: fullName,
-        username,
-        phone,
-        role,
-        ...(vendorSignup ? { vendor_signup: vendorSignup } : {}),
-      },
-      emailRedirectTo: new URL("/account.html#profile", window.location.origin).href,
-    },
+    options: signUpOptions,
   });
-  if (error) throw error;
+
+  // Supabase kadang menyimpan user lebih dulu lalu gagal saat kirim email
+  // (rate limit / confirm email masih aktif). Jangan laporkan sebagai gagal.
+  if (error) {
+    // Supabase bisa menyimpan user lebih dulu lalu mengembalikan error
+    // (email rate limit, Confirm email, atau "User already registered").
+    // Coba masuk dengan kredensial yang sama sebelum menyatakan gagal.
+    try {
+      return await signIn(email, password);
+    } catch (signInError) {
+      const signInMessage = String(signInError.message ?? "");
+      if (/email not confirmed/i.test(signInMessage)) {
+        return {
+          ...data,
+          session: null,
+          pendingVerification: true,
+          notice: signInMessage,
+        };
+      }
+      throw error;
+    }
+  }
+
+  if (!data.session) {
+    try {
+      return await signIn(email, password);
+    } catch (signInError) {
+      return {
+        ...data,
+        session: null,
+        pendingVerification: true,
+        notice: String(signInError.message ?? ""),
+      };
+    }
+  }
+
   return data;
 }
 

@@ -1,54 +1,42 @@
 # Backend Venserf
 
-Backend API menggunakan Node.js dan Express. Frontend memanggil API `/api`; backend memvalidasi access token Supabase pada setiap endpoint privat, lalu mengakses PostgreSQL dengan token pengguna agar Row Level Security tetap diterapkan. `service_role` tidak digunakan. Helmet memasang header keamanan HTTP dan API membatasi permintaan ke 120 per menit per IP.
+Backend API menggunakan Node.js + Express. Frontend memanggil `/api`; backend memvalidasi access token Supabase pada endpoint privat lalu mengakses data dengan token user supaya **RLS Supabase tetap aktif**. Tidak memakai `service_role`.
+
+## Mode jalan
+
+- **Lokal:** `backend/src/server.js` menjalankan Express server.
+- **Vercel:** `api/index.js` (root project) membungkus app Express sebagai Vercel Function untuk route `/api/*`.
 
 ## Konfigurasi
 
 1. Salin `.env.example` menjadi `.env` di folder `backend/`.
-2. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari proyek Supabase. Gunakan publishable/anon key, bukan secret atau `service_role`.
-3. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` di `frontend/.env.local` untuk proses autentikasi browser.
-4. Jalankan semua migrasi pada `../database/migrations` secara berurutan berdasarkan nama file.
+2. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` (publishable/anon key).
+3. Isi env frontend di `frontend/.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`).
+4. Jalankan semua migrasi di `../database/migrations` secara berurutan.
 
-Jika backend berada di belakang reverse proxy, set `TRUST_PROXY_HOPS` ke jumlah hop proxy tepercaya. Biarkan `0` saat dijalankan langsung.
+`TRUST_PROXY_HOPS` biarkan `0` untuk lokal. Di Vercel tidak perlu set manual kecuali kamu punya proxy tambahan.
 
 ## Menjalankan lokal
 
-Pasang dependencies sekali dari masing-masing folder:
-
 ```powershell
 cd backend
 npm install
-```
-
-```powershell
-cd frontend
-npm install
-```
-
-Jalankan backend di terminal pertama:
-
-```powershell
-cd backend
 npm run dev
 ```
 
-Jalankan frontend di terminal kedua:
+API lokal: `http://localhost:3001` (health: `/api/health`).
 
-```powershell
-cd frontend
-npm run dev
-```
+Frontend Vite (folder `frontend`) diproxy ke API lokal lewat `vite.config.js`.
 
-Vite meneruskan request `/api` ke Express di `http://localhost:3001`. Cek status backend di `/api/health`.
+## Endpoint utama (ringkas)
 
-## Deployment Vercel + Render
+- `GET /api/health`
+- `GET /api/categories`
+- `GET /api/vendors`
+- `GET /api/slots?date=YYYY-MM-DD&serviceIds=...`
+- `GET/PUT /api/auth/me` & `/api/auth/profile` (auth)
+- Endpoint booking/RFQ/vendor dashboard (auth + role sesuai route)
 
-`render.yaml` menyiapkan Express API di Render. Buat Blueprint dari repository, lalu isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` saat diminta. Render memberi URL backend setelah service dibuat.
+## Deploy
 
-Di Vercel, atur **Root Directory** ke `.` (root repository) dan redeploy. `vercel.json` akan membangun folder `frontend` sebagai situs statis; Express tidak dijalankan sebagai Vercel Function. Tambahkan environment variables:
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
-- `VITE_API_BASE_URL` dengan URL Render, tanpa `/api` di akhir
-
-Jika URL Render berubah, perbarui `VITE_API_BASE_URL` di Vercel dan redeploy frontend. Jangan commit file `.env`.
+Untuk deployment, gunakan setup Vercel di root repo (lihat `README.md` root). Render tidak lagi dipakai di repo ini.
