@@ -70,20 +70,23 @@ export async function signUp({
   // Supabase kadang menyimpan user lebih dulu lalu gagal saat kirim email
   // (rate limit / confirm email masih aktif). Jangan laporkan sebagai gagal.
   if (error) {
-    const message = String(error.message ?? "");
-    if (/rate limit|email|confirmation|send mail|smtp/i.test(message)) {
-      try {
-        return await signIn(email, password);
-      } catch (signInError) {
+    // Supabase bisa menyimpan user lebih dulu lalu mengembalikan error
+    // (email rate limit, Confirm email, atau "User already registered").
+    // Coba masuk dengan kredensial yang sama sebelum menyatakan gagal.
+    try {
+      return await signIn(email, password);
+    } catch (signInError) {
+      const signInMessage = String(signInError.message ?? "");
+      if (/email not confirmed/i.test(signInMessage)) {
         return {
           ...data,
           session: null,
           pendingVerification: true,
-          notice: String(signInError.message ?? message),
+          notice: signInMessage,
         };
       }
+      throw error;
     }
-    throw error;
   }
 
   if (!data.session) {

@@ -76,6 +76,11 @@ router.get("/health", (_req, res) => {
   res.json({ status: "ok", supabaseConfigured: isSupabaseConfigured() });
 });
 
+// Dipakai untuk memastikan Vercel sudah menjalankan build terbaru.
+router.get("/version", (_req, res) => {
+  res.json({ version: "2026-12-17-auth-fix-2" });
+});
+
 router.get("/categories", asyncRoute(async (_req, res) => {
   const client = createSupabaseClient();
   const result = await client.from("service_categories").select("id, name").order("name");
