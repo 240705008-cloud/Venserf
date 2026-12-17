@@ -16,6 +16,20 @@ function canRetryWithoutOptionalColumns(error) {
     || error?.code === "23514";
 }
 
+function profileFromUser(user) {
+  const metadata = user.user_metadata || {};
+  const emailPrefix = user.email?.split("@")[0] || "user";
+  return {
+    id: user.id,
+    username: metadata.username || null,
+    full_name: metadata.full_name || emailPrefix || "Pengguna Venserf",
+    phone: metadata.phone || null,
+    address: metadata.address || null,
+    bio: metadata.bio || null,
+    role: metadata.role === "vendor" ? "vendor" : "customer",
+  };
+}
+
 function normalizeProfile(row) {
   return {
     id: row.id,
@@ -36,7 +50,6 @@ async function selectProfile(client, userId) {
     .maybeSingle();
 
   // Migrasi lama belum punya kolom username/phone/address/bio.
-  // Fallback ke kolom minimum supaya signup/login tetap jalan.
   if (isMissingColumnError(result.error)) {
     result = await client
       .from("profiles")
@@ -46,8 +59,8 @@ async function selectProfile(client, userId) {
   }
 
   if (result.error) {
-    console.error("Error query profile:", result.error);
-    throw new ApiError(403, "Profil akun tidak ditemukan.");
+    console.warn("Profil tidak bisa dibaca, pakai metadata pengguna:", result.error.message);
+    return null;
   }
   return result.data ? normalizeProfile(result.data) : null;
 }
@@ -83,8 +96,8 @@ async function insertProfile(client, user) {
   }
 
   if (result.error || !result.data) {
-    console.error("Gagal auto-create profile:", result.error);
-    throw new ApiError(403, "Profil akun gagal dibuat atau tidak ditemukan.");
+    console.warn("Auto-create profil gagal, pakai metadata pengguna:", result.error?.message);
+    return null;
   }
   return normalizeProfile(result.data);
 }
@@ -105,6 +118,9 @@ export async function requireAuth(req, _res, next) {
     let profile = await selectProfile(client, data.user.id);
     if (!profile) {
       profile = await insertProfile(client, data.user);
+    }
+    if (!profile) {
+      profile = profileFromUser(data.user);
     }
 
     req.supabase = client;

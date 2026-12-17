@@ -81,7 +81,11 @@ function getAuthErrorMessage(error) {
 }
 
 async function redirectForRole() {
-  await getCurrentProfile();
+  try {
+    await getCurrentProfile();
+  } catch (error) {
+    console.warn("Profil belum siap, tetap membuka dashboard:", error);
+  }
   window.location.href = "/account.html#profile";
 }
 
@@ -219,7 +223,7 @@ signupForm.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     const message = getAuthErrorMessage(error);
-    status.textContent = `Gagal membuat akun: ${message}`;
+    status.textContent = `Pendaftaran gagal: ${message}`;
     if (/email rate limit exceeded/i.test(String(error?.message ?? ""))) {
       rateLimited = true;
       window.setTimeout(() => setBusy(signupForm, false), 60_000);
