@@ -31,6 +31,7 @@ Frontend Vite (folder `frontend`) diproxy ke API lokal lewat `vite.config.js`.
 ## Endpoint utama (ringkas)
 
 - `GET /api/health`
+- `GET /api/version` (versi skema API, dipakai untuk cek deploy di Vercel)
 - `GET /api/categories`
 - `GET /api/vendors`
 - `GET /api/slots?date=YYYY-MM-DD&serviceIds=...`

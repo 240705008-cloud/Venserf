@@ -47,10 +47,10 @@ Password untuk semua akun: `Venserf2026!`
 
 ## Catatan skema
 
-Database Supabase yang aktif belum menjalankan migrasi
-`database/migrations/20261218000000_social_features.sql`, sehingga kolom
+Jika database belum menjalankan
+`database/migrations/20261218000000_social_features.sql`, kolom
 `logo_url`/kontak dan tabel `service_images` belum ada. Seed otomatis
-mendeteksi ini dan menyimpan gambar produk di `services.image_url` (kolom yang
-sudah ada dan ditampilkan kartu vendor). Setelah migrasi tersebut dijalankan,
-jalankan ulang seed dengan menghapus vendor demo terlebih dahulu untuk
-mendapatkan logo, kanal kontak, dan galeri lengkap.
+mendeteksi kondisi ini dan menyimpan gambar produk di `services.image_url`
+(kolom yang sudah ada dan ditampilkan kartu vendor). Setelah semua migrasi
+dijalankan, hapus vendor demo lalu jalankan ulang seed untuk mendapatkan logo,
+kanal kontak, dan galeri lengkap.

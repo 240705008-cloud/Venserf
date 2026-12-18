@@ -6,10 +6,12 @@ Marketplace jasa acara (Venserf) dengan frontend statis Vite + backend API Expre
 
 ```text
 Venserf/
-├── api/        # Entry Vercel Function untuk /api/*
-├── frontend/   # Website (Vite, HTML/CSS/JS) + Supabase client
-├── backend/    # REST API Node.js + Express (dipakai lokal & Vercel)
-└── database/   # Migrasi skema PostgreSQL/Supabase
+├── api/         # Entry Vercel Function untuk /api/*
+├── frontend/    # Website (Vite, HTML/CSS/JS) + Supabase client
+├── backend/     # REST API Node.js + Express (dipakai lokal & Vercel)
+├── database/    # Migrasi skema PostgreSQL/Supabase
+├── marketing/   # Poster promo, generator, dan akun vendor demo (lihat marketing/README.md)
+└── .agents/     # Skill/panduan untuk agent coding
 ```
 
 ## Stack
@@ -65,6 +67,14 @@ npm --prefix frontend run dev
 ```
 
 Frontend: `http://localhost:5173` (proxy `/api` ke `http://localhost:3001`).
+
+## Cek cepat
+
+Dari root repo, jalankan build frontend + seluruh test backend sekaligus:
+
+```powershell
+npm run check
+```
 
 ## Deploy ke Vercel (satu project)
 

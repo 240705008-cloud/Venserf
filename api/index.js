@@ -1,3 +1,5 @@
+let appPromise;
+
 export const config = {
   api: {
     bodyParser: false,
@@ -5,6 +7,11 @@ export const config = {
 };
 
 export default async function handler(request, response) {
-  const { createApp } = await import("../backend/src/app.js");
-  return createApp()(request, response);
+  // Satu app dipakai ulang selama instance Vercel masih hangat, supaya
+  // state rate-limit dan middleware tidak dibuat ulang setiap request.
+  if (!appPromise) {
+    appPromise = import("../backend/src/app.js").then(({ createApp }) => createApp());
+  }
+  const app = await appPromise;
+  return app(request, response);
 }
