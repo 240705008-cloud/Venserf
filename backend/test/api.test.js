@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApp } from "../src/app.js";
-import { validateProfile } from "../src/lib/profile.js";
+import { optionalAvatarUrl, validateProfile } from "../src/lib/profile.js";
 import { getDataOrThrow, getSupabaseConfig } from "../src/lib/supabase.js";
 
 async function withServer(run) {
@@ -100,6 +100,14 @@ test("profile validation rejects invalid usernames and oversized details", () =>
     full_name: "Rahmad Sriyanto",
     bio: "x".repeat(501),
   }), /Bio maksimal/);
+});
+
+test("avatar accepts compact data image when Storage is unavailable", () => {
+  const inline = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==\n";
+  assert.equal(optionalAvatarUrl(inline), inline.trim());
+  assert.equal(optionalAvatarUrl(""), null);
+  assert.throws(() => optionalAvatarUrl("javascript:alert(1)"), /http/);
+  assert.throws(() => optionalAvatarUrl("x".repeat(180_001)), /180000/);
 });
 
 test("Supabase configuration accepts legacy anon key", () => {

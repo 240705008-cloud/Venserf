@@ -20,6 +20,7 @@ function profileFromSession(user) {
     address: metadata.address ?? null,
     bio: metadata.bio ?? null,
     avatar_url: metadata.avatar_url ?? null,
+    vendor_logo_url: metadata.vendor_logo_url ?? null,
     role: metadata.role === "vendor" ? "vendor" : "customer",
     email: user.email,
     email_confirmed: Boolean(user.email_confirmed_at),
@@ -152,21 +153,42 @@ export async function signOut() {
 }
 
 export async function updateCurrentProfile(profile) {
-  if (Object.prototype.hasOwnProperty.call(profile, "avatar_url")) {
-    await getClient().auth.updateUser({ data: { avatar_url: profile.avatar_url ?? null } });
+  // Simpan juga di metadata akun supaya perubahan tetap terbaca walau kolom
+  // opsional di tabel profiles belum tersedia di database produksi.
+  const metadata = {};
+  for (const field of ["username", "full_name", "phone", "address", "bio", "avatar_url", "vendor_logo_url"]) {
+    if (Object.prototype.hasOwnProperty.call(profile, field)) {
+      metadata[field] = profile[field] ?? null;
+    }
+  }
+  if (Object.keys(metadata).length) {
+    const { error: metadataError } = await getClient().auth.updateUser({ data: metadata });
+    if (metadataError) throw metadataError;
   }
   return apiRequest("/auth/profile", { method: "PUT", body: profile });
 }
 
+// Metadata akun Supabase dipakai sebagai penyimpanan cadangan foto. Tidak
+// memerlukan kolom baru di tabel profiles maupun bucket Storage.
+export async function updateUserMedia(field, value) {
+  const { data, error } = await getClient().auth.updateUser({
+    data: { [field]: value ?? null },
+  });
+  if (error) throw error;
+  return data?.user?.id ?? null;
+}
+
 export async function updateCurrentAvatar(avatarUrl) {
-  const { data, error: authError } = await getClient().auth.updateUser({
-    data: { avatar_url: avatarUrl ?? null },
-  });
-  if (authError) throw authError;
-  const result = await apiRequest("/auth/avatar", {
-    method: "PATCH",
-    body: { avatar_url: avatarUrl ?? null },
-  });
-  cacheAvatar(data?.user?.id, avatarUrl ?? null);
-  return result;
+  const userId = await updateUserMedia("avatar_url", avatarUrl);
+  cacheAvatar(userId, avatarUrl ?? null);
+  try {
+    return await apiRequest("/auth/avatar", {
+      method: "PATCH",
+      body: { avatar_url: avatarUrl ?? null },
+    });
+  } catch (error) {
+    // Foto sudah tersimpan di metadata akun. Kegagalan sinkron ke tabel
+    // profiles tidak boleh membuat foto hilang lagi di layar.
+    return { avatar_url: avatarUrl ?? null, persisted: false, warning: error.message };
+  }
 }

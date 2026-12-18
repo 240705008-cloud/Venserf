@@ -11,7 +11,7 @@ export function createAvatar(url, name, className = "avatar") {
     element.replaceChildren(document.createTextNode(initials(name)));
     element.classList.remove("has-image");
   };
-  if (url && /^https?:\/\//i.test(url)) {
+  if (url && (/^https?:\/\//i.test(url) || /^data:image\//i.test(url))) {
     const image = document.createElement("img");
     image.src = url;
     image.alt = "";
@@ -25,7 +25,7 @@ export function createAvatar(url, name, className = "avatar") {
 }
 
 export function openLightbox(urls, startIndex = 0) {
-  const images = urls.filter((url) => /^https?:\/\//i.test(url));
+  const images = urls.filter((url) => /^(https?:\/\/|data:image\/)/i.test(url));
   if (!images.length) return () => {};
 
   let index = Math.max(0, Math.min(startIndex, images.length - 1));

@@ -26,7 +26,7 @@ import {
 } from "../services/vendors.js";
 import { getVendorContacts } from "../services/social.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
-import { uploadImage } from "../services/media.js";
+import { uploadImageWithFallback } from "../services/media.js";
 import { getCachedVendorLogo } from "../services/profile-media.js";
 import { createChat } from "../ui/chat.js";
 
@@ -398,14 +398,15 @@ avatarUploadButton.addEventListener("click", async () => {
   profileStatus.classList.remove("vendor-error");
   profileStatus.textContent = "Mengunggah foto profil...";
   try {
-    const avatarUrl = await uploadImage(file, "avatars");
+    const { url: avatarUrl, persisted: storagePersisted } = await uploadImageWithFallback(file, "avatars");
     const updated = await updateCurrentAvatar(avatarUrl);
-    activeProfile = { ...(activeProfile ?? {}), ...updated, avatar_url: updated?.avatar_url ?? avatarUrl };
+    activeProfile = { ...(activeProfile ?? {}), ...updated, avatar_url: avatarUrl };
     displayProfile(activeProfile);
     avatarInput.value = "";
-    profileStatus.textContent = updated?.persisted === false
-      ? "Foto tampil di akun ini, tetapi kolom avatar di database belum tersedia. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase lalu unggah ulang."
-      : "Foto profil berhasil disimpan.";
+    profileStatus.classList.remove("vendor-error");
+    profileStatus.textContent = storagePersisted && updated?.persisted !== false
+      ? "Foto profil berhasil disimpan."
+      : "Foto profil tersimpan di akun ini. Supabase belum punya bucket/colom media, jadi foto belum tampil untuk pengguna lain. Jalankan database/fixes/20261219000000_profile_media.sql di SQL Editor lalu unggah ulang.";
   } catch (error) {
     profileStatus.classList.add("vendor-error");
     profileStatus.textContent = `Gagal menyimpan foto profil: ${error.message}`;
@@ -529,7 +530,7 @@ async function loadVendorSummaryForProfile(profile) {
     if (!vendor) {
       nameEl.textContent = profile.vendor_signup?.name || "Profil usaha belum disimpan";
       metaEl.textContent = "Buka Dashboard Vendor untuk melengkapi profil bisnis dan menambah layanan.";
-      setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor?.id) }, nameEl.textContent);
+      setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor?.id) ?? activeProfile?.vendor_logo_url }, nameEl.textContent);
       verifyEl.textContent = "Belum lengkap";
       verifyEl.classList.remove("verified");
       categoryEl.textContent = "-";
@@ -544,7 +545,7 @@ async function loadVendorSummaryForProfile(profile) {
     const categoryName = categories.find((c) => c.id === vendor.category_id)?.name ?? `Kategori #${vendor.category_id}`;
     nameEl.textContent = vendor.name;
     metaEl.textContent = `${categoryName} · ${vendor.location}`;
-    setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor.id) }, vendor.name);
+    setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor.id) ?? activeProfile?.vendor_logo_url }, vendor.name);
     verifyEl.textContent = vendor.is_verified ? "✓ Terverifikasi" : "Menunggu verifikasi";
     verifyEl.classList.toggle("verified", Boolean(vendor.is_verified));
     categoryEl.textContent = categoryName;

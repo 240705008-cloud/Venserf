@@ -1,4 +1,4 @@
-import { getCurrentProfile, signOut } from "../services/auth.js";
+import { getCurrentProfile, signOut, updateUserMedia } from "../services/auth.js";
 import {
   getMyVendor,
   getServiceCategories,
@@ -16,7 +16,7 @@ import {
   sendQuotation,
   setServiceStatus,
 } from "../services/marketplace.js";
-import { uploadImage } from "../services/media.js";
+import { uploadImageWithFallback } from "../services/media.js";
 import { cacheVendorLogo, getCachedVendorLogo } from "../services/profile-media.js";
 import {
   getServiceImages,
@@ -49,6 +49,7 @@ const serviceGallerySaveButton = document.querySelector("#serviceGallerySaveButt
 const serviceGalleryEditor = document.querySelector("#serviceGalleryEditor");
 const serviceGalleryCount = document.querySelector("#serviceGalleryCount");
 let currentVendor = null;
+let currentProfile = null;
 let currentLogoUrl = null;
 let editingServiceId = null;
 let galleryImages = [];
@@ -179,7 +180,10 @@ async function loadVendorExtras() {
     for (const field of ["whatsapp", "contact_email", "instagram", "telegram", "tiktok", "website"]) {
       if (profileForm.elements[field]) profileForm.elements[field].value = contacts[field] ?? "";
     }
-    currentLogoUrl = contacts.logo_url ?? getCachedVendorLogo(currentVendor?.id);
+    currentLogoUrl = contacts.logo_url
+      ?? getCachedVendorLogo(currentVendor?.id)
+      ?? currentProfile?.vendor_logo_url
+      ?? null;
     setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
     if (contacts.schemaWarning) setStatus(contacts.schemaWarning, true);
   } catch (error) {
@@ -375,6 +379,7 @@ async function initialize() {
       window.location.href = "/account.html#login";
       return;
     }
+    currentProfile = profile;
     if (profile.role !== "vendor") {
       window.location.href = "/";
       return;
@@ -450,19 +455,22 @@ vendorLogoUploadButton.addEventListener("click", async () => {
   vendorLogoUploadButton.disabled = true;
   setStatus("Mengunggah logo vendor...");
   try {
-    const logoUrl = await uploadImage(file, "vendor-logos");
+    const { url: logoUrl, persisted: storagePersisted } = await uploadImageWithFallback(file, "vendor-logos");
     if (!currentVendor) {
       const result = await getMyVendor();
       currentVendor = result.vendor;
     }
     const saved = await saveVendorContacts({ ...readContactValues(), logo_url: logoUrl });
-    currentLogoUrl = saved.logo_url ?? logoUrl;
+    await updateUserMedia("vendor_logo_url", logoUrl);
+    if (currentProfile) currentProfile.vendor_logo_url = logoUrl;
+    currentLogoUrl = logoUrl;
     cacheVendorLogo(currentVendor?.id, currentLogoUrl);
     setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
     vendorLogoInput.value = "";
-    setStatus(saved.schemaWarning
-      ? "Logo tampil di perangkat ini, tetapi kolom logo vendor di database belum tersedia. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase lalu unggah ulang."
-      : "Logo vendor berhasil diunggah dan disimpan.", Boolean(saved.schemaWarning));
+    const needsSql = !storagePersisted || Boolean(saved.schemaWarning);
+    setStatus(needsSql
+      ? "Logo tampil di akun Anda. Supabase belum punya bucket/kolom logo vendor, jadi belum tampil untuk pengunjung lain. Jalankan database/fixes/20261219000000_profile_media.sql di SQL Editor lalu unggah ulang."
+      : "Logo vendor berhasil diunggah dan disimpan.", needsSql);
   } catch (error) {
     setStatus(`Gagal menyimpan logo vendor: ${error.message}`, true);
   } finally {
@@ -483,9 +491,11 @@ serviceGalleryAddButton.addEventListener("click", async () => {
   serviceGalleryAddButton.disabled = true;
   setStatus("Mengunggah foto galeri...");
   try {
+    let anyInline = false;
     for (const file of files) {
-      const url = await uploadImage(file, "services");
-      galleryImages.push({ image_url: url, caption: "" });
+      const result = await uploadImageWithFallback(file, "services");
+      galleryImages.push({ image_url: result.url, caption: "" });
+      anyInline = anyInline || !result.persisted;
     }
     serviceGalleryInput.value = "";
     renderGalleryEditor();
@@ -499,9 +509,13 @@ serviceGalleryAddButton.addEventListener("click", async () => {
         })),
       );
       renderGalleryEditor();
-      setStatus("Foto berhasil diunggah dan disimpan ke galeri layanan.");
+      setStatus(anyInline
+        ? "Foto galeri tersimpan di akun layanan. Jalankan SQL perbaikan media agar foto juga tampil untuk pengunjung lain."
+        : "Foto berhasil diunggah dan disimpan ke galeri layanan.", anyInline);
     } else {
-      setStatus("Foto berhasil diunggah. Klik 'Simpan layanan' untuk menyimpan bersama layanan.");
+      setStatus(anyInline
+        ? "Foto siap disimpan. Klik 'Simpan layanan' untuk menyimpan bersama layanan."
+        : "Foto berhasil diunggah. Klik 'Simpan layanan' untuk menyimpan bersama layanan.", anyInline);
     }
   } catch (error) {
     setStatus(`Gagal mengunggah foto galeri: ${error.message}`, true);

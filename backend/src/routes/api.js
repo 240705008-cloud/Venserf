@@ -54,10 +54,17 @@ function optionalText(value, label, maxLength) {
   return value.trim() || null;
 }
 
+const INLINE_IMAGE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
 function optionalUrl(value, label, maxLength = 1000) {
+  if (typeof value === "string" && INLINE_IMAGE.test(value.trim())) {
+    const inline = value.trim().replace(/\s/g, "");
+    if (inline.length > 180_000) throw new ApiError(400, `${label} terlalu besar.`);
+    return inline;
+  }
   const url = optionalText(value, label, maxLength);
   if (url && !/^https?:\/\/\S+$/i.test(url)) {
-    throw new ApiError(400, `${label} harus menggunakan http atau https.`);
+    throw new ApiError(400, `${label} harus http/https atau data gambar.`);
   }
   return url;
 }
@@ -422,6 +429,7 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
     address: req.profile.address,
     bio: req.profile.bio,
     avatar_url: req.profile.avatar_url ?? req.user.user_metadata?.avatar_url ?? null,
+    vendor_logo_url: req.user.user_metadata?.vendor_logo_url ?? null,
     role: req.profile.role,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
@@ -433,21 +441,29 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
 
 protectedRouter.put("/auth/profile", requireAuth, asyncRoute(async (req, res) => {
   const payload = validateProfile(req.body ?? {});
-  let result = await req.supabase
-    .from("profiles")
-    .update(payload)
-    .eq("id", req.user.id)
-    .select("id, username, full_name, phone, address, bio, role, avatar_url")
-    .single();
-  // Fallback untuk database yang belum punya kolom avatar_url.
-  if (isMissingColumnError(result.error)) {
-    const { avatar_url: _avatarUrl, ...legacyPayload } = payload;
+  const { avatar_url: _avatar, ...withoutAvatar } = payload;
+  const { address: _address, bio: _bio, ...withoutBioAddress } = withoutAvatar;
+  const { phone: _phone, ...withoutPhone } = withoutBioAddress;
+  const { username: _username, ...withoutUsername } = withoutPhone;
+
+  // Migrasi lama bisa belum punya kolom opsional apa pun. Coba bertahap
+  // dari paling lengkap sampai paling dasar agar profil tetap bisa disimpan.
+  const attempts = [
+    { body: payload, columns: "id, username, full_name, phone, address, bio, role, avatar_url" },
+    { body: withoutAvatar, columns: "id, username, full_name, phone, address, bio, role" },
+    { body: withoutBioAddress, columns: "id, username, full_name, phone, role" },
+    { body: withoutPhone, columns: "id, username, full_name, role" },
+    { body: withoutUsername, columns: "id, full_name, role" },
+  ];
+  let result = null;
+  for (const attempt of attempts) {
     result = await req.supabase
       .from("profiles")
-      .update(legacyPayload)
+      .update(attempt.body)
       .eq("id", req.user.id)
-      .select("id, username, full_name, phone, address, bio, role")
+      .select(attempt.columns)
       .single();
+    if (!isMissingColumnError(result.error)) break;
   }
   if (result.error?.code === "23505") {
     throw new ApiError(409, "Username sudah digunakan.");
@@ -455,6 +471,7 @@ protectedRouter.put("/auth/profile", requireAuth, asyncRoute(async (req, res) =>
   res.json({
     ...getDataOrThrow(result),
     avatar_url: result.data?.avatar_url ?? payload.avatar_url ?? req.user.user_metadata?.avatar_url ?? null,
+    vendor_logo_url: req.user.user_metadata?.vendor_logo_url ?? null,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
   });
@@ -475,6 +492,7 @@ protectedRouter.patch("/auth/avatar", requireAuth, asyncRoute(async (req, res) =
   res.json({
     ...(result.data ?? req.profile),
     avatar_url: result.data?.avatar_url ?? avatarUrl,
+    vendor_logo_url: req.user.user_metadata?.vendor_logo_url ?? null,
     persisted,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
@@ -824,16 +842,20 @@ protectedRouter.post("/reviews", requireAuth, requireRole("customer"), asyncRout
     .from("vendors").select("id").eq("id", vendorId).maybeSingle());
   if (!vendor) throw new ApiError(404, "Vendor tidak ditemukan.");
 
+  const caps = await getSchemaCapabilities(req.supabase);
+  const payload = {
+    order_id: order.id,
+    vendor_id: vendorId,
+    rating,
+    comment: optionalText(input.comment, "Komentar", 1000),
+  };
+  if (caps.reviewDetails) {
+    payload.title = optionalText(input.title, "Judul ulasan", 120);
+    payload.image_url = optionalUrl(input.image_url, "URL gambar");
+  }
   const result = await req.supabase
     .from("reviews")
-    .insert({
-      order_id: order.id,
-      vendor_id: vendorId,
-      rating,
-      title: optionalText(input.title, "Judul ulasan", 120),
-      comment: optionalText(input.comment, "Komentar", 1000),
-      image_url: optionalText(input.image_url, "URL gambar", 1000),
-    })
+    .insert(payload)
     .select("id")
     .single();
   res.status(201).json(getDataOrThrow(result));
@@ -848,7 +870,7 @@ protectedRouter.patch("/reviews/:id", requireAuth, requireRole("customer"), asyn
   };
   if (caps.reviewDetails) {
     payload.title = optionalText(req.body?.title, "Judul ulasan", 120);
-    payload.image_url = optionalText(req.body?.image_url, "URL gambar", 1000);
+    payload.image_url = optionalUrl(req.body?.image_url, "URL gambar");
   }
   const columns = `id, rating, comment${caps.reviewDetails ? ", title, image_url" : ""}`;
   const result = await req.supabase

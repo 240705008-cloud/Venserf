@@ -15,15 +15,19 @@ function optionalProfileText(value, label, maxLength) {
   return value.trim() || null;
 }
 
-// Avatar opsional: null/'' dinormalisasi menjadi null, URL harus http/https.
+// Avatar opsional: null/'' dinormalisasi menjadi null. Selain URL http/https,
+// data URL gambar kecil diterima untuk projek yang belum punya bucket Storage.
+const INLINE_IMAGE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
 export function optionalAvatarUrl(value) {
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string" || value.length > 1000) {
-    throw new ApiError(400, "URL avatar maksimal 1000 karakter.");
+  if (typeof value !== "string" || value.length > 180_000) {
+    throw new ApiError(400, "URL avatar maksimal 180000 karakter.");
   }
   const url = value.trim();
+  if (INLINE_IMAGE.test(url)) return url.replace(/\s/g, "");
   if (!/^https?:\/\/\S+$/i.test(url)) {
-    throw new ApiError(400, "URL avatar harus menggunakan http atau https.");
+    throw new ApiError(400, "URL avatar harus http/https atau data gambar.");
   }
   return url;
 }

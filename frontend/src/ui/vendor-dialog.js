@@ -5,7 +5,7 @@ import {
   submitReview,
   updateReview,
 } from "../services/social.js";
-import { uploadImage } from "../services/media.js";
+import { uploadImageWithFallback } from "../services/media.js";
 import { contactLinks, createAvatar, openLightbox } from "./media.js";
 
 function stars(rating) {
@@ -183,7 +183,7 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError,
       try {
         const file = data.get("photo");
         const imageUrl = file && file.size > 0
-          ? await uploadImage(file, "reviews")
+          ? (await uploadImageWithFallback(file, "reviews")).url
           : null;
         await submitReview({
           vendor_id: vendor.id,
