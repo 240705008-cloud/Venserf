@@ -88,6 +88,13 @@
           <button id="forgotPasswordButton" class="text-button" type="button">Lupa kata sandi?</button>
           <span>Kami kirim tautan pemulihan ke email Anda.</span>
         </div>
+        <div id="existingAccountVendorNotice" class="vendor-upgrade-notice" hidden>
+          <p>Anda sedang masuk sebagai <strong id="currentSessionSummary"></strong> (Pelanggan). Buat akun khusus vendor di bawah ini menggunakan email yang berbeda.</p>
+          <div class="vendor-upgrade-actions">
+            <a class="text-button" href="/account.html#profile">← Kembali ke dashboard</a>
+            <button type="button" class="text-button" id="switchToVendorSignOut">Keluar dari akun pelanggan</button>
+          </div>
+        </div>
         <form id="signupForm" class="account-form" hidden>
           <label>Nama lengkap<input name="full_name" autocomplete="name" required maxlength="120" placeholder="Nama sesuai identitas" /></label>
           <label>Username
@@ -139,6 +146,7 @@
             <a class="customer-dashboard-link" href="#myBookings">Pesanan saya</a>
             <a class="customer-dashboard-link" href="#myQuotes">Penawaran</a>
             <a href="#savedVendors">Vendor tersimpan</a>
+            <a id="sidebarBecomeVendorLink" href="/account.html?role=vendor#signup" hidden>Daftar sebagai vendor</a>
             <a id="sidebarVendorLink" href="/vendor.html" hidden>Dashboard vendor</a>
           </nav>
           <div class="sidebar-footer">

@@ -43,6 +43,7 @@ const profileMenuName = document.querySelector("#profileMenuName");
 const profileMenuAvatar = document.querySelector("#profileMenuAvatar");
 const profileMenuEmail = document.querySelector("#profileMenuEmail");
 const profileVendorLink = document.querySelector("#profileVendorLink");
+const profileBecomeVendorLink = document.querySelector("#profileBecomeVendorLink");
 const profileSignOut = document.querySelector("#profileSignOut");
 const mobileAccountLink = document.querySelector("#mobileAccountLink");
 const vendorGrid = document.querySelector("#vendorGrid");
@@ -541,11 +542,19 @@ async function refreshProfile() {
     profile = null;
   }
 
+  const signInLink = document.querySelector("#signInLink");
+  const signUpLink = document.querySelector("#signUpLink");
+
   if (profile) {
     const displayName = profile.full_name?.trim()
       || (profile.username ? `@${profile.username}` : "Pengguna Venserf");
-    document.querySelector("#signInLink").hidden = true;
-    document.querySelector("#signUpLink").hidden = true;
+    const isVendor = profile.role === "vendor";
+    signInLink.hidden = true;
+    signUpLink.hidden = isVendor;
+    if (!isVendor) {
+      signUpLink.textContent = "Daftar Vendor";
+      signUpLink.href = "/account.html?role=vendor#signup";
+    }
     profileMenu.hidden = false;
     profileMenuName.textContent = displayName;
     profileMenuAvatar.replaceChildren();
@@ -562,16 +571,20 @@ async function refreshProfile() {
     document.querySelector("#profileMenuNameDetail").textContent = displayName;
     mobileAccountLink.textContent = "Profil";
     mobileAccountLink.href = "/account.html#profile";
-    const isVendor = profile.role === "vendor";
     profileVendorLink.hidden = !isVendor;
+    if (profileBecomeVendorLink) profileBecomeVendorLink.hidden = isVendor;
     document.querySelector("#vendorPortalLink").hidden = !isVendor;
   } else {
-    document.querySelector("#signInLink").hidden = false;
-    document.querySelector("#signUpLink").hidden = false;
+    signInLink.hidden = false;
+    signUpLink.hidden = false;
+    signUpLink.textContent = "Daftar Gratis";
+    signUpLink.href = "/account.html#signup";
     profileMenu.hidden = true;
     profileMenu.removeAttribute("open");
     mobileAccountLink.textContent = "Masuk / Daftar";
     mobileAccountLink.href = "/account.html";
+    profileVendorLink.hidden = true;
+    if (profileBecomeVendorLink) profileBecomeVendorLink.hidden = true;
     document.querySelector("#vendorPortalLink").hidden = true;
   }
 }

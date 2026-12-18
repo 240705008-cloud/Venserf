@@ -49,7 +49,12 @@ const customerFavoriteCount = document.querySelector("#customerFavoriteCount");
 const avatarInput = document.querySelector("#avatarInput");
 const avatarUploadButton = document.querySelector("#avatarUploadButton");
 const profileAvatarPreview = document.querySelector("#profileAvatarPreview");
+const existingAccountVendorNotice = document.querySelector("#existingAccountVendorNotice");
+const currentSessionSummary = document.querySelector("#currentSessionSummary");
+const switchToVendorSignOut = document.querySelector("#switchToVendorSignOut");
+const sidebarBecomeVendorLink = document.querySelector("#sidebarBecomeVendorLink");
 const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
+let activeProfile = null;
 
 function showTab() {
   const signup = window.location.hash === "#signup";
@@ -61,6 +66,9 @@ function showTab() {
   authSecondary.hidden = signup || resettingPassword;
   document.querySelector("#loginTab").classList.toggle("active", !signup);
   document.querySelector("#signupTab").classList.toggle("active", signup);
+  if (existingAccountVendorNotice) {
+    existingAccountVendorNotice.hidden = !(signup && activeProfile);
+  }
   status.textContent = "";
 }
 
@@ -188,6 +196,11 @@ if (recoveryListener) {
 signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const formData = new FormData(signupForm);
+  const enteredEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (activeProfile && enteredEmail && enteredEmail === String(activeProfile.email ?? "").trim().toLowerCase()) {
+    status.textContent = "Gunakan email yang berbeda untuk akun vendor, karena email ini sudah digunakan pada akun pelanggan Anda.";
+    return;
+  }
   const password = String(formData.get("password"));
   const passwordConfirmation = String(formData.get("password_confirmation"));
   if (password !== passwordConfirmation) {
@@ -391,15 +404,58 @@ avatarUploadButton.addEventListener("click", async () => {
   }
 });
 
+if (switchToVendorSignOut) {
+  switchToVendorSignOut.addEventListener("click", async () => {
+    switchToVendorSignOut.disabled = true;
+    try {
+      await signOut();
+      window.location.reload();
+    } catch (error) {
+      status.textContent = `Gagal keluar: ${error.message}`;
+      switchToVendorSignOut.disabled = false;
+    }
+  });
+}
+
 showTab();
 getCurrentProfile()
   .then(async (profile) => {
     if (!profile) return;
+    activeProfile = profile;
 
+    const wantsVendorSignup = new URLSearchParams(window.location.search).get("role") === "vendor"
+      && window.location.hash === "#signup";
+    if (wantsVendorSignup && profile.role === "vendor") {
+      window.location.href = "/vendor.html";
+      return;
+    }
+    if (wantsVendorSignup && profile.role !== "vendor") {
+      authCard.hidden = false;
+      accountDashboard.hidden = true;
+      if (existingAccountVendorNotice && currentSessionSummary) {
+        currentSessionSummary.textContent = `${profile.full_name} (${profile.email})`;
+        existingAccountVendorNotice.hidden = false;
+      }
+      if (!signupForm.elements.full_name.value) {
+        signupForm.elements.full_name.value = profile.full_name ?? "";
+      }
+      if (!signupForm.elements.phone.value && profile.phone) {
+        signupForm.elements.phone.value = profile.phone;
+      }
+      signupForm.elements.role.value = "vendor";
+      signupForm.elements.role.dispatchEvent(new Event("change"));
+      showTab();
+      return;
+    }
+
+    if (existingAccountVendorNotice) existingAccountVendorNotice.hidden = true;
     authCard.hidden = true;
     accountDashboard.hidden = false;
     profileCard.hidden = false;
     displayProfile(profile);
+    if (sidebarBecomeVendorLink) {
+      sidebarBecomeVendorLink.hidden = profile.role === "vendor";
+    }
 
     const primaryAction = document.querySelector("#profilePrimaryAction");
     if (profile.role === "vendor") {
