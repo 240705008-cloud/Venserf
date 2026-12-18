@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detail Vendor · Venserf</title>
+    <meta name="theme-color" content="#1A4335" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body class="admin-page">
+    <header class="navbar">
+      <a class="brand" href="/" title="Semua Vendor Acara, Satu Tempat"><span class="brand-mark" aria-hidden="true">V</span><span>venserf</span></a>
+      <button type="button" class="view-all" id="backButton">← Kembali ke katalog</button>
+    </header>
+    <main class="account-main">
+      <div class="vendor-detail-page vendor-dialog" id="vendorDetailRoot">
+        <div class="dialog-content">
+          <div id="vendorDetailBody"><p class="vendor-message">Memuat detail vendor...</p></div>
+        </div>
+      </div>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/pages/vendor-detail.js"></script>
+  </body>
+</html>

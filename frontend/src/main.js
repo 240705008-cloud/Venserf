@@ -22,8 +22,6 @@ import {
   persistFavoriteVendorIds,
   restoreFavoriteVendorIds,
 } from "./services/favorites.js";
-import { createChat } from "./ui/chat.js";
-import { createVendorDialog } from "./ui/vendor-dialog.js";
 
 const searchForm = document.querySelector("#eventSearch");
 const needInput = document.querySelector("#needInput");
@@ -223,6 +221,10 @@ function renderFilterOptions(items) {
   }
 }
 
+function openVendorDetail(vendorId) {
+  window.location.href = `/vendor-detail.html?id=${encodeURIComponent(vendorId)}`;
+}
+
 function renderVendors(items) {
   vendorGrid.replaceChildren();
   if (vendorCount) vendorCount.textContent = String(items.length);
@@ -333,12 +335,12 @@ function renderVendors(items) {
     info.append(meta);
 
     card.append(info);
-    card.addEventListener("click", () => vendorDialog.open(vendor.id));
+    card.addEventListener("click", () => openVendorDetail(vendor.id));
     card.addEventListener("keydown", (event) => {
       if (event.target === favoriteButton) return;
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        vendorDialog.open(vendor.id);
+        openVendorDetail(vendor.id);
       }
     });
     vendorGrid.append(card);
@@ -1054,14 +1056,6 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     first.focus();
   }
-});
-
-const chat = createChat(() => profile, (error) => showToast(error.message));
-const vendorDialog = createVendorDialog({
-  getProfile: async () => profile,
-  openChat: (options) => chat.openWithVendor(options),
-  onAddToCart: (vendor, service) => addToCart(vendor, service),
-  onError: (error) => showToast(error.message),
 });
 
 dateInput.min = localDateString();

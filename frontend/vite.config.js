@@ -16,6 +16,7 @@ export default defineConfig({
         main: resolve(root, "index.html"),
         account: resolve(root, "account.html"),
         vendor: resolve(root, "vendor.html"),
+        "vendor-detail": resolve(root, "vendor-detail.html"),
       },
     },
   },

@@ -19,22 +19,32 @@ function formatPrice(price) {
   }).format(price);
 }
 
-export function createVendorDialog({ getProfile, openChat, onAddToCart, onError }) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "app-dialog vendor-dialog";
-  dialog.setAttribute("aria-label", "Detail vendor");
-  dialog.innerHTML = `
-    <div class="dialog-content">
-      <button type="button" class="dialog-close" aria-label="Tutup detail vendor">×</button>
-      <div id="vendorDetailBody"><p class="vendor-message">Memuat detail vendor...</p></div>
-    </div>
-  `;
-  document.body.append(dialog);
-  const body = dialog.querySelector("#vendorDetailBody");
-  dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
+export function createVendorDialog({ getProfile, openChat, onAddToCart, onError, root = null }) {
+  // root diberikan → render sebagai halaman penuh (bukan modal).
+  const inline = Boolean(root);
+  const dialog = inline ? null : document.createElement("dialog");
+  const host = inline ? root : dialog;
+
+  if (!inline) {
+    dialog.className = "app-dialog vendor-dialog";
+    dialog.setAttribute("aria-label", "Detail vendor");
+    dialog.innerHTML = `
+      <div class="dialog-content">
+        <button type="button" class="dialog-close" aria-label="Tutup detail vendor">×</button>
+        <div id="vendorDetailBody"><p class="vendor-message">Memuat detail vendor...</p></div>
+      </div>
+    `;
+    document.body.append(dialog);
+  }
+
+  const body = host.querySelector("#vendorDetailBody");
+  const closeDetail = () => { if (dialog) dialog.close(); };
+  if (!inline) {
+    host.querySelector(".dialog-close").addEventListener("click", closeDetail);
+    host.addEventListener("click", (event) => {
+      if (event.target === host) closeDetail();
+    });
+  }
 
   const report = (error) => {
     if (onError) onError(error);
@@ -218,7 +228,7 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError 
   }
 
   async function open(vendorId) {
-    dialog.showModal();
+    if (dialog) dialog.showModal();
     body.innerHTML = '<p class="vendor-message">Memuat detail vendor...</p>';
     try {
       const [vendor, reviews, profile] = await Promise.all([
@@ -230,7 +240,7 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError 
       bindGallery(vendor);
       bindReviewForm(vendor);
       body.querySelector("#vendorChatButton").addEventListener("click", () => {
-        dialog.close();
+        closeDetail();
         openChat({ vendorId: vendor.id, vendorName: vendor.name });
       });
       body.querySelectorAll("[data-add-service]").forEach((button) => {
@@ -241,7 +251,7 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError 
       });
       body.querySelectorAll("[data-chat-service]").forEach((button) => {
         button.addEventListener("click", () => {
-          dialog.close();
+          closeDetail();
           openChat({
             vendorId: vendor.id,
             vendorName: vendor.name,
@@ -255,5 +265,5 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError 
     }
   }
 
-  return { open, close: () => dialog.close() };
+  return { open, close: closeDetail };
 }
