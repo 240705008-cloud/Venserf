@@ -22,11 +22,17 @@ import {
   persistFavoriteVendorIds,
   restoreFavoriteVendorIds,
 } from "./services/favorites.js";
-import { createAvatar } from "./ui/media.js";
 import { createChat } from "./ui/chat.js";
 import { createVendorDialog } from "./ui/vendor-dialog.js";
 
 const searchForm = document.querySelector("#eventSearch");
+const needInput = document.querySelector("#needInput");
+const dateInput = document.querySelector("#dateInput");
+const locationInput = document.querySelector("#locationInput");
+const categoryFilterList = document.querySelector("#categoryFilterList");
+const locationFilterList = document.querySelector("#locationFilterList");
+const resetFiltersButton = document.querySelector("#resetFilters");
+const vendorCount = document.querySelector("#vendorCount");
 const toast = document.querySelector("#toast");
 const menuButton = document.querySelector("#menuButton");
 const navLinks = document.querySelector(".nav-links");
@@ -62,6 +68,9 @@ let profile = null;
 const favoriteVendorIds = restoreFavoriteVendorIds();
 const popularSearches = ["Katering", "Venue", "Dekorasi", "Pemateri & MC", "Banda Aceh"];
 let searchDebounceId = null;
+let filterDebounceId = null;
+let selectedCategory = "";
+let selectedLocation = "";
 let previouslyFocused = null;
 
 function persistCart() {
@@ -128,17 +137,105 @@ function addToCart(vendor, service) {
     : "Layanan ditambahkan, tetapi keranjang tidak dapat disimpan di perangkat ini.");
 }
 
+function createPinIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>';
+  return svg;
+}
+
+function hasActiveFilters() {
+  return Boolean(
+    needInput.value.trim()
+    || selectedCategory
+    || selectedLocation
+    || dateInput.value,
+  );
+}
+
+function updateFilterUiState() {
+  if (resetFiltersButton) {
+    resetFiltersButton.hidden = !hasActiveFilters();
+  }
+}
+
+function buildRadioOption(name, value, labelText, checked, onChange) {
+  const label = document.createElement("label");
+  label.className = "filter-radio";
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  input.addEventListener("change", () => {
+    if (input.checked) onChange(value);
+  });
+  const text = document.createElement("span");
+  text.textContent = labelText;
+  label.append(input, text);
+  return label;
+}
+
+function renderFilterOptions(items) {
+  if (categoryFilterList) {
+    const categories = [...new Set(
+      items.map((vendor) => vendor.service_categories?.name?.trim()).filter(Boolean),
+    )].sort((a, b) => a.localeCompare(b, "id"));
+
+    categoryFilterList.replaceChildren(
+      buildRadioOption("categoryFilter", "", "Semua Kategori", selectedCategory === "", (value) => {
+        selectedCategory = value;
+        filterVendors();
+      }),
+      ...categories.map((category) =>
+        buildRadioOption("categoryFilter", category, category, selectedCategory === category, (value) => {
+          selectedCategory = value;
+          filterVendors();
+        }),
+      ),
+    );
+  }
+
+  if (locationFilterList) {
+    const locations = [...new Set(
+      items.map((vendor) => vendor.location?.trim()).filter(Boolean),
+    )].sort((a, b) => a.localeCompare(b, "id"));
+
+    locationFilterList.replaceChildren(
+      buildRadioOption("locationFilter", "", "Semua Lokasi", selectedLocation === "", (value) => {
+        selectedLocation = value;
+        locationInput.value = value;
+        filterVendors();
+      }),
+      ...locations.map((location) =>
+        buildRadioOption("locationFilter", location, location, selectedLocation === location, (value) => {
+          selectedLocation = value;
+          locationInput.value = value;
+          filterVendors();
+        }),
+      ),
+    );
+  }
+}
+
 function renderVendors(items) {
   vendorGrid.replaceChildren();
+  if (vendorCount) vendorCount.textContent = String(items.length);
+  updateFilterUiState();
 
   if (!items.length) {
-    addText(vendorGrid, "p", "vendor-message", "Belum ada vendor yang cocok. Coba ubah kategori, tanggal, atau lokasi.");
+    addText(vendorGrid, "p", "vendor-message", "Belum ada vendor yang cocok. Coba ubah kata kunci, kategori, tanggal, atau lokasi.");
     return;
   }
 
   for (const vendor of items) {
     const card = document.createElement("article");
     card.className = "vendor-card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `Lihat detail ${vendor.name}`);
+
     const imageArea = document.createElement("div");
     imageArea.className = "vendor-image";
     const imageUrl = vendor.services.find((service) => service.image_url)?.image_url;
@@ -147,6 +244,7 @@ function renderVendors(items) {
       const image = document.createElement("img");
       image.src = imageUrl;
       image.alt = vendor.name;
+      image.loading = "lazy";
       imageArea.append(image);
     } else {
       addText(imageArea, "div", "vendor-placeholder", vendor.name.slice(0, 1).toUpperCase());
@@ -167,7 +265,8 @@ function renderVendors(items) {
         `${saved ? "Hapus" : "Simpan"} ${vendor.name}${saved ? " dari vendor tersimpan" : ""}`);
     };
     updateFavoriteButton();
-    favoriteButton.addEventListener("click", () => {
+    favoriteButton.addEventListener("click", (event) => {
+      event.stopPropagation();
       const willBeSaved = !favoriteVendorIds.has(vendor.id);
       if (willBeSaved) favoriteVendorIds.add(vendor.id);
       else favoriteVendorIds.delete(vendor.id);
@@ -185,74 +284,70 @@ function renderVendors(items) {
     });
     imageArea.append(favoriteButton);
     card.append(imageArea);
+
     const info = document.createElement("div");
     info.className = "vendor-info";
-    const infoHead = document.createElement("div");
-    infoHead.className = "vendor-info-head";
-    infoHead.append(createAvatar(vendor.logo_url, vendor.name, "avatar vendor-avatar"));
-    const infoText = document.createElement("div");
-    addText(infoText, "span", "vendor-category", vendor.service_categories?.name ?? "VENDOR");
-    addText(infoText, "h3", "", vendor.name);
-    infoHead.append(infoText);
-    info.append(infoHead);
-    addText(info, "p", "vendor-location", vendor.location);
+    addText(info, "h3", "vendor-title", vendor.name);
+
+    const tags = document.createElement("div");
+    tags.className = "vendor-tags";
+    const categoryName = vendor.service_categories?.name?.trim();
+    if (categoryName) addText(tags, "span", "vendor-tag", categoryName);
+    const serviceTags = [...new Set(
+      vendor.services.map((service) => service.name?.trim()).filter(Boolean),
+    )].slice(0, 2);
+    for (const serviceName of serviceTags) {
+      if (serviceName.toLowerCase() !== categoryName?.toLowerCase()) {
+        addText(tags, "span", "vendor-tag", serviceName);
+      }
+    }
+    info.append(tags);
+
+    const divider = document.createElement("div");
+    divider.className = "vendor-divider";
+    info.append(divider);
+
+    const meta = document.createElement("div");
+    meta.className = "vendor-meta";
+    const locationEl = document.createElement("span");
+    locationEl.className = "vendor-location";
+    locationEl.append(createPinIcon(), document.createTextNode(vendor.location || "Lokasi belum diisi"));
+    meta.append(locationEl);
 
     const ratingValues = vendor.reviews.map((review) => review.rating);
     const average = ratingValues.length
       ? ratingValues.reduce((sum, rating) => sum + rating, 0) / ratingValues.length
       : null;
-    const rating = document.createElement("div");
-    rating.className = "rating";
-    addText(rating, "b", "", average === null ? "Belum ada ulasan" : `★ ${average.toFixed(1)}`);
-    if (average !== null) addText(rating, "span", "", `(${ratingValues.length} ulasan)`);
-    info.append(rating);
-
-    const serviceList = document.createElement("div");
-    serviceList.className = "service-list";
-    for (const service of vendor.services) {
-      const serviceRow = document.createElement("div");
-      serviceRow.className = "service-row";
-      const serviceInfo = document.createElement("div");
-      addText(serviceInfo, "strong", "", service.name);
-      addText(serviceInfo, "span", "service-price", `${formatPrice(service.price)} / ${service.price_unit}`);
-      serviceRow.append(serviceInfo);
-      const addButton = document.createElement("button");
-      addButton.type = "button";
-      addButton.className = "service-add";
-      addButton.textContent = "Tambah";
-      addButton.addEventListener("click", () => addToCart(vendor, service));
-      serviceRow.append(addButton);
-      serviceList.append(serviceRow);
+    if (average !== null) {
+      addText(meta, "span", "vendor-rating-chip", `★ ${average.toFixed(1)}`);
+    } else if (vendor.services.length > 0) {
+      const lowestPrice = Math.min(...vendor.services.map((service) => Number(service.price) || 0));
+      if (lowestPrice > 0) {
+        addText(meta, "span", "vendor-price-chip", `Mulai ${formatPrice(lowestPrice)}`);
+      }
     }
-    info.append(serviceList);
-    const actions = document.createElement("div");
-    actions.className = "vendor-card-actions";
-    const detailButton = document.createElement("button");
-    detailButton.type = "button";
-    detailButton.className = "primary-button";
-    detailButton.textContent = "Lihat detail";
-    detailButton.addEventListener("click", () => vendorDialog.open(vendor.id));
-    const chatButton = document.createElement("button");
-    chatButton.type = "button";
-    chatButton.className = "text-button";
-    chatButton.textContent = "Chat";
-    chatButton.addEventListener("click", () => chat.openWithVendor({
-      vendorId: vendor.id,
-      vendorName: vendor.name,
-    }));
-    actions.append(detailButton, chatButton);
-    info.append(actions);
+    info.append(meta);
+
     card.append(info);
+    card.addEventListener("click", () => vendorDialog.open(vendor.id));
+    card.addEventListener("keydown", (event) => {
+      if (event.target === favoriteButton) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        vendorDialog.open(vendor.id);
+      }
+    });
     vendorGrid.append(card);
   }
 }
 
 async function filterVendors() {
-  const needTerms = normalizeSearchText(document.querySelector("#needInput").value)
+  const needTerms = normalizeSearchText(needInput.value)
     .split(/\s+/)
     .filter(Boolean);
-  const location = document.querySelector("#locationInput").value.trim().toLocaleLowerCase("id");
-  const date = document.querySelector("#dateInput").value;
+  const location = (selectedLocation || locationInput.value).trim().toLocaleLowerCase("id");
+  const categoryFilter = selectedCategory.trim().toLocaleLowerCase("id");
+  const date = dateInput.value;
   let availableServiceIds = null;
 
   if (date) {
@@ -268,6 +363,7 @@ async function filterVendors() {
 
   const filtered = vendors.map((vendor) => {
     const category = vendor.service_categories?.name ?? "";
+    const matchesCategory = !categoryFilter || category.trim().toLocaleLowerCase("id") === categoryFilter;
     const matchesLocation = !location || vendor.location.toLocaleLowerCase("id").includes(location);
     const matchingServices = vendor.services.filter((service) => {
       const matchesNeed = !needTerms.length
@@ -277,8 +373,8 @@ async function filterVendors() {
       const matchesAvailability = !availableServiceIds || availableServiceIds.has(service.id);
       return matchesNeed && matchesAvailability;
     });
-    return { ...vendor, services: matchingServices, matchesLocation };
-  }).filter((vendor) => vendor.matchesLocation && vendor.services.length > 0);
+    return { ...vendor, services: matchingServices, matchesCategory, matchesLocation };
+  }).filter((vendor) => vendor.matchesCategory && vendor.matchesLocation && vendor.services.length > 0);
 
   renderVendors(filtered);
   return filtered.length;
@@ -287,9 +383,11 @@ async function filterVendors() {
 async function loadVendors() {
   try {
     vendors = await getVendorCatalog();
+    renderFilterOptions(vendors);
     renderVendors(vendors);
   } catch (error) {
     console.error("Gagal memuat katalog vendor:", error);
+    if (vendorCount) vendorCount.textContent = "0";
     vendorGrid.replaceChildren();
     addText(vendorGrid, "p", "vendor-message vendor-error", `Gagal memuat katalog: ${error.message}`);
   }
@@ -382,22 +480,15 @@ function renderSearchResults(query) {
 
 async function applyOverlaySearch(keyword) {
   const query = keyword.trim();
-  document.querySelector("#needInput").value = query;
+  needInput.value = query;
   closeSearchOverlay();
 
-  const button = searchForm.querySelector('button[type="submit"]');
-  button.disabled = true;
-  let count;
-  try {
-    count = await filterVendors();
-  } finally {
-    button.disabled = false;
-  }
+  const count = await filterVendors();
   if (count === null) return;
   showToast(query
     ? `${count} vendor ditemukan untuk "${query}".`
     : `${count} vendor ditemukan.`);
-  vendorGrid.scrollIntoView({ behavior: "smooth", block: "center" });
+  vendorGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function openSearchOverlay() {
@@ -715,31 +806,37 @@ async function loadRfqCategories() {
 
 searchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = searchForm.querySelector('button[type="submit"]');
-  button.disabled = true;
-  let count;
-  try {
-    count = await filterVendors();
-  } finally {
-    button.disabled = false;
-  }
+  const count = await filterVendors();
   if (count === null) return;
-  const date = document.querySelector("#dateInput").value;
+  const date = dateInput.value;
   showToast(date
     ? `${count} vendor tersedia pada tanggal pilihan.`
     : `${count} vendor ditemukan.`);
-  vendorGrid.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
-document.querySelectorAll(".category-card").forEach((card) => {
-  card.addEventListener("click", async () => {
-    document.querySelector("#needInput").value = card.dataset.category;
-    const count = await filterVendors();
-    if (count === null) return;
-    showToast(`${count} vendor untuk kategori ${card.dataset.category}`);
-    vendorGrid.scrollIntoView({ behavior: "smooth", block: "center" });
-  });
+needInput.addEventListener("input", () => {
+  if (filterDebounceId) window.clearTimeout(filterDebounceId);
+  filterDebounceId = window.setTimeout(() => {
+    filterVendors();
+    filterDebounceId = null;
+  }, 150);
 });
+
+dateInput.addEventListener("change", () => {
+  filterVendors();
+});
+
+if (resetFiltersButton) {
+  resetFiltersButton.addEventListener("click", () => {
+    needInput.value = "";
+    selectedCategory = "";
+    selectedLocation = "";
+    locationInput.value = "";
+    dateInput.value = "";
+    renderFilterOptions(vendors);
+    renderVendors(vendors);
+  });
+}
 
 document.querySelector("#openCart").addEventListener("click", openBookingDialog);
 bookingForm.elements.event_date.addEventListener("change", refreshBookingSlots);
@@ -897,6 +994,7 @@ const chat = createChat(() => profile, (error) => showToast(error.message));
 const vendorDialog = createVendorDialog({
   getProfile: async () => profile,
   openChat: (options) => chat.openWithVendor(options),
+  onAddToCart: (vendor, service) => addToCart(vendor, service),
   onError: (error) => showToast(error.message),
 });
 

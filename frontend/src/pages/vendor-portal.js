@@ -205,7 +205,7 @@ async function loadServices() {
         setStatus(`Gagal mengubah status layanan: ${error.message}`, true);
       }
     });
-    appendAction(actions, "Ubah", () => {
+    appendAction(actions, "Ubah", async () => {
       serviceForm.elements.id.value = service.id;
       serviceForm.elements.name.value = service.name;
       serviceForm.elements.price.value = service.price;

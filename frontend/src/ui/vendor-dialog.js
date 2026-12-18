@@ -19,7 +19,7 @@ function formatPrice(price) {
   }).format(price);
 }
 
-export function createVendorDialog({ getProfile, openChat, onError }) {
+export function createVendorDialog({ getProfile, openChat, onAddToCart, onError }) {
   const dialog = document.createElement("dialog");
   dialog.className = "app-dialog vendor-dialog";
   dialog.setAttribute("aria-label", "Detail vendor");
@@ -192,7 +192,10 @@ export function createVendorDialog({ getProfile, openChat, onError }) {
     const services = (vendor.services ?? []).map((service) => `
       <div class="service-mini">
         <div><strong>${escapeHtml(service.name)}</strong><span>${formatPrice(service.price)} / ${escapeHtml(service.price_unit)}</span></div>
-        <button type="button" class="text-button" data-chat-service="${service.id}">Chat paket ini</button>
+        <div class="service-mini-actions">
+          ${onAddToCart ? `<button type="button" class="service-add" data-add-service="${service.id}">Tambah</button>` : ""}
+          <button type="button" class="text-button" data-chat-service="${service.id}">Chat paket ini</button>
+        </div>
       </div>
     `).join("");
     return `
@@ -229,6 +232,12 @@ export function createVendorDialog({ getProfile, openChat, onError }) {
       body.querySelector("#vendorChatButton").addEventListener("click", () => {
         dialog.close();
         openChat({ vendorId: vendor.id, vendorName: vendor.name });
+      });
+      body.querySelectorAll("[data-add-service]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const service = (vendor.services ?? []).find((item) => item.id === Number(button.dataset.addService));
+          if (service && onAddToCart) onAddToCart(vendor, service);
+        });
       });
       body.querySelectorAll("[data-chat-service]").forEach((button) => {
         button.addEventListener("click", () => {
