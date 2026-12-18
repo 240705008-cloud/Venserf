@@ -88,6 +88,69 @@ function optionalPosition(value) {
 const VENDOR_CONTACT_COLUMNS = "whatsapp, contact_email, instagram, telegram, tiktok, website, logo_url";
 const CONVERSATION_COLUMNS = "id, customer_id, vendor_id, service_id, order_id, created_at, updated_at";
 
+// Database production belum selalu menjalankan migrasi social_features.
+// Deteksi sekali per proses agar endpoint publik tidak 502 hanya karena
+// kolom/tabel/RPC opsional belum tersedia.
+let schemaCapabilitiesPromise = null;
+
+async function getSchemaCapabilities(client) {
+  if (!schemaCapabilitiesPromise) {
+    schemaCapabilitiesPromise = Promise.all([
+      client.from("vendors").select("logo_url").limit(1),
+      client.from("vendors").select("contact_email").limit(1),
+      client.from("service_images").select("id").limit(1),
+      client.from("reviews").select("title").limit(1),
+      client.rpc("get_vendor_reviews", { p_vendor_id: 1 }),
+    ])
+      .then(([logo, contact, images, review, rpc]) => ({
+        vendorLogo: !logo.error,
+        vendorContacts: !contact.error,
+        serviceImages: !images.error,
+        reviewDetails: !review.error,
+        reviewsRpc: !rpc.error,
+      }))
+      .catch((error) => {
+        schemaCapabilitiesPromise = null;
+        throw error;
+      });
+  }
+  return schemaCapabilitiesPromise;
+}
+
+function vendorCatalogSelect(caps) {
+  return [
+    "id",
+    "name",
+    caps.vendorLogo ? "logo_url" : null,
+    "category_id",
+    "location",
+    "description",
+    "is_verified",
+    "service_categories(name)",
+    "services!inner(id, name, price, price_unit, minimum_order, image_url, is_active)",
+    "reviews(rating)",
+  ].filter(Boolean).join(", ");
+}
+
+async function getVendorReviewRows(client, vendorId, caps) {
+  if (caps.reviewsRpc && caps.reviewDetails) {
+    const result = await client.rpc("get_vendor_reviews", { p_vendor_id: vendorId });
+    if (!result.error) return result.data ?? [];
+  }
+  const columns = `id, rating, comment, created_at${caps.reviewDetails ? ", title, image_url" : ""}`;
+  const rows = getDataOrThrow(await client
+    .from("reviews")
+    .select(columns)
+    .eq("vendor_id", vendorId));
+  return rows.map((row) => ({
+    ...row,
+    title: row.title ?? null,
+    image_url: row.image_url ?? null,
+    customer_full_name: "Pengguna Venserf",
+    customer_avatar_url: null,
+  }));
+}
+
 function pickVendorContacts(row) {
   return {
     whatsapp: row?.whatsapp ?? null,
@@ -183,7 +246,7 @@ router.get("/health", (_req, res) => {
 
 // Dipakai untuk memastikan Vercel sudah menjalankan build terbaru.
 router.get("/version", (_req, res) => {
-  res.json({ version: "2026-12-17-auth-fix-2" });
+  res.json({ version: "2026-12-18-schema-tolerant" });
 });
 
 router.get("/categories", asyncRoute(async (_req, res) => {
@@ -194,9 +257,10 @@ router.get("/categories", asyncRoute(async (_req, res) => {
 
 router.get("/vendors", asyncRoute(async (_req, res) => {
   const client = createSupabaseClient();
+  const caps = await getSchemaCapabilities(client);
   const result = await client
     .from("vendors")
-    .select("id, name, logo_url, category_id, location, description, is_verified, service_categories(name), services!inner(id, name, price, price_unit, minimum_order, image_url, is_active), reviews(rating)")
+    .select(vendorCatalogSelect(caps))
     .eq("is_active", true)
     .eq("services.is_active", true)
     .order("name");
@@ -206,10 +270,12 @@ router.get("/vendors", asyncRoute(async (_req, res) => {
 // Detail vendor: data dasar + galeri layanan + ulasan (dengan identitas pelanggan).
 router.get("/vendors/:id", asyncRoute(async (req, res) => {
   const client = createSupabaseClient();
+  const caps = await getSchemaCapabilities(client);
   const vendorId = requirePositiveInteger(req.params.id, "ID vendor");
+  const contactColumns = caps.vendorContacts ? `, ${VENDOR_CONTACT_COLUMNS}` : "";
   const vendor = getDataOrThrow(await client
     .from("vendors")
-    .select(`id, name, category_id, location, description, phone, is_verified, is_active, ${VENDOR_CONTACT_COLUMNS}, service_categories(name)`)
+    .select(`id, name, category_id, location, description, phone, is_verified, is_active${contactColumns}, service_categories(name)`)
     .eq("id", vendorId)
     .maybeSingle());
   if (!vendor) throw new ApiError(404, "Vendor tidak ditemukan.");
@@ -222,7 +288,7 @@ router.get("/vendors/:id", asyncRoute(async (req, res) => {
     .order("name"));
 
   let imagesByService = new Map();
-  if (services.length) {
+  if (services.length && caps.serviceImages) {
     const images = getDataOrThrow(await client
       .from("service_images")
       .select("id, service_id, image_url, caption, position")
@@ -241,9 +307,8 @@ router.get("/vendors/:id", asyncRoute(async (req, res) => {
   }
 
   // RPC security definer dipakai karena event_orders/profiles tidak bisa dibaca publik.
-  const reviewRows = getDataOrThrow(await client.rpc("get_vendor_reviews", {
-    p_vendor_id: vendorId,
-  }));
+  // Fallback ke tabel reviews jika migrasi social_features belum terpasang.
+  const reviewRows = await getVendorReviewRows(client, vendorId, caps);
   const reviews = reviewRows.map((row) => ({
     id: row.id,
     rating: row.rating,
@@ -278,10 +343,9 @@ router.get("/vendors/:id", asyncRoute(async (req, res) => {
 // Daftar ulasan vendor, lengkap dengan identitas pelanggan.
 router.get("/reviews", asyncRoute(async (req, res) => {
   const client = createSupabaseClient();
+  const caps = await getSchemaCapabilities(client);
   const vendorId = requirePositiveInteger(req.query.vendorId, "ID vendor");
-  const rows = getDataOrThrow(await client.rpc("get_vendor_reviews", {
-    p_vendor_id: vendorId,
-  }));
+  const rows = await getVendorReviewRows(client, vendorId, caps);
   res.json(rows.map((row) => ({
     id: row.id,
     rating: row.rating,
@@ -736,6 +800,8 @@ protectedRouter.post("/reviews", requireAuth, requireRole("customer"), asyncRout
 
 // Kanal kontak vendor dipakai kartu profil dan halaman publik vendor.
 protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const caps = await getSchemaCapabilities(req.supabase);
+  if (!caps.vendorContacts) return res.json(pickVendorContacts(null));
   const result = await req.supabase
     .from("vendors")
     .select(VENDOR_CONTACT_COLUMNS)
@@ -745,6 +811,8 @@ protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyn
 }));
 
 protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const caps = await getSchemaCapabilities(req.supabase);
+  if (!caps.vendorContacts) return res.json(pickVendorContacts(null));
   const input = req.body ?? {};
   const contacts = {
     whatsapp: optionalText(input.whatsapp, "WhatsApp", 200),
@@ -789,6 +857,8 @@ protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyn
 }));
 
 protectedRouter.get("/vendor/services/:id/images", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
+  const caps = await getSchemaCapabilities(req.supabase);
+  if (!caps.serviceImages) return res.json([]);
   const vendor = await requireVendor(req);
   const serviceId = requirePositiveInteger(req.params.id, "ID layanan");
   const service = getDataOrThrow(await req.supabase
@@ -828,6 +898,17 @@ protectedRouter.put("/vendor/services/:id/images", requireAuth, requireRole("ven
     caption: optionalText(image?.caption, `Keterangan gambar ke-${index + 1}`, 200),
     position: optionalPosition(image?.position ?? index),
   }));
+
+  const caps = await getSchemaCapabilities(req.supabase);
+  if (!caps.serviceImages) {
+    // Skema lama: hanya cover layanan yang bisa disimpan.
+    getDataOrThrow(await req.supabase
+      .from("services")
+      .update({ image_url: images[0]?.image_url ?? null })
+      .eq("id", serviceId)
+      .eq("vendor_id", vendor.id));
+    return res.json([]);
+  }
 
   // Transaksi manual: hapus galeri lama lalu masukkan daftar baru + sinkronkan cover layanan.
   getDataOrThrow(await req.supabase

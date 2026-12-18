@@ -90,7 +90,7 @@ Catatan:
 ## Troubleshooting cepat
 
 - Kalau masih muncul **`Profil akun tidak ditemukan`** padahal kode sudah di-push, berarti Vercel belum memakai deploy terbaru. Cek:
-  - `https://<domain-vercel>/api/version` → harus mengembalikan `2026-12-17-auth-fix-2`
+  - `https://<domain-vercel>/api/version` → harus mengembalikan `2026-12-18-schema-tolerant`
   - Vercel → Deployments → pilih deployment terakhir → **Redeploy** (centang *Use existing build cache* = OFF)
 - Kalau daftar muncul **User already registered**, cukup **Login** dengan email + kata sandi yang sama. Kode terbaru juga otomatis mencoba login saat hal ini terjadi.
 - Kalau login bilang **Email belum diverifikasi**, matikan `Confirm email` di Supabase project yang dipakai Vercel, lalu hapus akun uji lama di `Authentication > Users` dan daftar ulang.
