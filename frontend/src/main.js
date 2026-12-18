@@ -29,6 +29,8 @@ const searchForm = document.querySelector("#eventSearch");
 const needInput = document.querySelector("#needInput");
 const dateInput = document.querySelector("#dateInput");
 const locationInput = document.querySelector("#locationInput");
+const filterKeyword = document.querySelector("#filterKeyword");
+const filterDate = document.querySelector("#filterDate");
 const categoryFilterList = document.querySelector("#categoryFilterList");
 const locationFilterList = document.querySelector("#locationFilterList");
 const resetFiltersButton = document.querySelector("#resetFilters");
@@ -148,9 +150,10 @@ function createPinIcon() {
 function hasActiveFilters() {
   return Boolean(
     needInput.value.trim()
+    || locationInput.value.trim()
+    || dateInput.value
     || selectedCategory
-    || selectedLocation
-    || dateInput.value,
+    || selectedLocation,
   );
 }
 
@@ -225,7 +228,7 @@ function renderVendors(items) {
   updateFilterUiState();
 
   if (!items.length) {
-    addText(vendorGrid, "p", "vendor-message", "Belum ada vendor yang cocok. Coba ubah kata kunci, kategori, tanggal, atau lokasi.");
+    addText(vendorGrid, "p", "vendor-message", "Belum ada vendor yang cocok. Coba ubah kategori, tanggal, atau lokasi.");
     return;
   }
 
@@ -481,9 +484,17 @@ function renderSearchResults(query) {
 async function applyOverlaySearch(keyword) {
   const query = keyword.trim();
   needInput.value = query;
+  if (filterKeyword) filterKeyword.value = query;
   closeSearchOverlay();
 
-  const count = await filterVendors();
+  const button = searchForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  let count;
+  try {
+    count = await filterVendors();
+  } finally {
+    button.disabled = false;
+  }
   if (count === null) return;
   showToast(query
     ? `${count} vendor ditemukan untuk "${query}".`
@@ -806,37 +817,79 @@ async function loadRfqCategories() {
 
 searchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const count = await filterVendors();
+  if (filterKeyword) filterKeyword.value = needInput.value;
+  if (filterDate) filterDate.value = dateInput.value;
+  selectedLocation = "";
+  renderFilterOptions(vendors);
+  const button = searchForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  let count;
+  try {
+    count = await filterVendors();
+  } finally {
+    button.disabled = false;
+  }
   if (count === null) return;
   const date = dateInput.value;
   showToast(date
     ? `${count} vendor tersedia pada tanggal pilihan.`
     : `${count} vendor ditemukan.`);
+  vendorGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
-needInput.addEventListener("input", () => {
-  if (filterDebounceId) window.clearTimeout(filterDebounceId);
-  filterDebounceId = window.setTimeout(() => {
+if (filterKeyword) {
+  filterKeyword.addEventListener("input", () => {
+    needInput.value = filterKeyword.value;
+    if (filterDebounceId) window.clearTimeout(filterDebounceId);
+    filterDebounceId = window.setTimeout(() => {
+      filterVendors();
+      filterDebounceId = null;
+    }, 150);
+  });
+}
+
+if (filterDate) {
+  filterDate.addEventListener("change", () => {
+    dateInput.value = filterDate.value;
     filterVendors();
-    filterDebounceId = null;
-  }, 150);
-});
-
-dateInput.addEventListener("change", () => {
-  filterVendors();
-});
+  });
+}
 
 if (resetFiltersButton) {
   resetFiltersButton.addEventListener("click", () => {
     needInput.value = "";
-    selectedCategory = "";
-    selectedLocation = "";
     locationInput.value = "";
     dateInput.value = "";
+    if (filterKeyword) filterKeyword.value = "";
+    if (filterDate) filterDate.value = "";
+    selectedCategory = "";
+    selectedLocation = "";
     renderFilterOptions(vendors);
     renderVendors(vendors);
   });
 }
+
+document.querySelectorAll(".category-card").forEach((card) => {
+  card.addEventListener("click", async () => {
+    const query = card.dataset.category;
+    const matchedCategory = vendors
+      .map((vendor) => vendor.service_categories?.name?.trim())
+      .find((name) => name && name.toLocaleLowerCase("id").includes(query.toLocaleLowerCase("id")));
+    if (matchedCategory) {
+      selectedCategory = matchedCategory;
+      needInput.value = "";
+      if (filterKeyword) filterKeyword.value = "";
+      renderFilterOptions(vendors);
+    } else {
+      needInput.value = query;
+      if (filterKeyword) filterKeyword.value = query;
+    }
+    const count = await filterVendors();
+    if (count === null) return;
+    showToast(`${count} vendor untuk kategori ${card.dataset.category}`);
+    vendorGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+});
 
 document.querySelector("#openCart").addEventListener("click", openBookingDialog);
 bookingForm.elements.event_date.addEventListener("change", refreshBookingSlots);
@@ -998,7 +1051,8 @@ const vendorDialog = createVendorDialog({
   onError: (error) => showToast(error.message),
 });
 
-document.querySelector("#dateInput").min = localDateString();
+dateInput.min = localDateString();
+if (filterDate) filterDate.min = localDateString();
 updateCartCount();
 refreshProfile();
 loadVendors();

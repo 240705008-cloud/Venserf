@@ -4,136 +4,251 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Venserf - temukan vendor acara terbaik dalam satu platform. Katering, venue, pemateri, dekorasi, dan lainnya." />
-    <meta name="theme-color" content="#527ba7" />
+    <meta name="theme-color" content="#1A4335" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Venserf — Cari Vendor Acara" />
+    <meta property="og:title" content="Venserf — Semua Vendor Acara, Dalam Satu Tempat" />
     <meta property="og:description" content="Temukan katering, venue, pemateri, dekorasi, dan vendor terbaik untuk acara Anda dalam satu platform." />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>Venserf — Cari Vendor Acara</title>
+    <title>Venserf — Semua Vendor Acara, Dalam Satu Tempat</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/css/styles.css" />
   </head>
-  <body class="home-page">
-    <div class="navbar-shell">
-      <header class="navbar navbar-floating">
-        <a class="brand" href="#top" aria-label="Venserf beranda" title="Semua Vendor Acara, Satu Tempat">
-          <span class="brand-wordmark"><strong>Ven</strong><span>serf</span></span>
-        </a>
-        <nav class="nav-links" id="primaryNavigation" aria-label="Navigasi utama">
-          <a href="#vendor">Cari Vendor</a>
-          <a href="#cara">Cara Kerja</a>
-          <a href="#bisnis">Untuk Bisnis</a>
-          <a href="/vendor.html" id="vendorPortalLink" hidden>Dashboard Vendor</a>
-          <a href="/account.html" class="mobile-account-link" id="mobileAccountLink">Masuk / Daftar</a>
-        </nav>
-        <div class="nav-actions">
-          <button class="icon-button cart-button" id="openCart" type="button" aria-label="Buka keranjang, 0 unit">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L20.5 7H6" />
-              <circle cx="9.5" cy="19" r="1" />
-              <circle cx="17" cy="19" r="1" />
-            </svg>
-            <span id="cartCount">0</span>
-          </button>
-          <button class="icon-button" id="searchToggle" type="button" aria-label="Cari cepat" aria-haspopup="dialog" aria-expanded="false" aria-controls="searchOverlay">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-          </button>
-          <a class="text-button" id="signInLink" href="/account.html#login">Masuk</a>
-          <a class="primary-button nav-cta" id="signUpLink" href="/account.html#signup">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-            </svg>
-            <span>Daftar Gratis</span>
-          </a>
-          <details class="profile-menu" id="profileMenu" hidden>
-            <summary class="profile-menu-trigger" aria-label="Buka menu profil">
-              <span class="profile-menu-avatar" id="profileMenuAvatar">V</span>
-              <span id="profileMenuName">Profil</span>
-            </summary>
-            <div class="profile-menu-dropdown">
-              <div class="profile-menu-summary">
-                <strong id="profileMenuNameDetail">Profil Venserf</strong>
-                <span id="profileMenuEmail">-</span>
-              </div>
-              <a href="/account.html#profile">Lihat profil</a>
-              <a href="/vendor.html" id="profileVendorLink" hidden>Dashboard vendor</a>
-              <button type="button" id="profileSignOut">Keluar</button>
-            </div>
-          </details>
+  <body>
+    <div class="brand-loader" id="brandLoader" aria-hidden="true">
+      <div class="brand-loader-card">
+        <div class="brand-loader-stage">
+          <svg class="brand-loader-icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M6 17h12l14 30 14-30h12L34 60h-4Z" fill="#F6F3E9"/>
+            <path d="M19 18 32 49 45 18" fill="none" stroke="#2D7A5D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M30 2.5 32 9 38.5 11 32 13 30 19.5 28 13 21.5 11 28 9Z" fill="#E5B842"/>
+          </svg>
+          <svg class="brand-loader-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M10 44a22 22 0 0 1 44 0" stroke="#E5B842" stroke-width="4" stroke-linecap="round"/>
+            <path d="M32 18v-5" stroke="#E5B842" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="32" cy="11" r="3" fill="#E5B842"/>
+            <path d="M6 46h52" stroke="#F6F3E9" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <svg class="brand-loader-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="25" y="8" width="14" height="28" rx="7" stroke="#E5B842" stroke-width="4"/>
+            <path d="M17 30a15 15 0 0 0 30 0M32 45v9M24 54h16" stroke="#E5B842" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <svg class="brand-loader-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M12 54V22L32 10l20 12v32" stroke="#E5B842" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M26 54V38h12v16" stroke="#F6F3E9" stroke-width="3"/>
+            <path d="M8 54h48" stroke="#F6F3E9" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <svg class="brand-loader-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="8" y="20" width="48" height="32" rx="6" stroke="#E5B842" stroke-width="4"/>
+            <circle cx="32" cy="36" r="10" stroke="#F6F3E9" stroke-width="4"/>
+            <path d="m22 20 4-6h12l4 6" stroke="#E5B842" stroke-width="4" stroke-linejoin="round"/>
+          </svg>
         </div>
-        <button class="menu-button" id="menuButton" type="button" aria-label="Buka menu" aria-controls="primaryNavigation" aria-expanded="false">
-          <span></span><span></span>
-        </button>
-      </header>
+        <span class="brand-loader-name">venserf</span>
+        <span class="brand-loader-tagline">Semua Vendor Acara, Satu Tempat</span>
+        <span class="brand-loader-bar"><span></span></span>
+      </div>
     </div>
+    <script>
+      (function () {
+        var el = document.getElementById("brandLoader");
+        var done = false;
+        function dismiss() {
+          if (done) return;
+          done = true;
+          el.style.animation = "none";
+          el.style.opacity = "0";
+          el.style.visibility = "hidden";
+          document.removeEventListener("keydown", onKey);
+        }
+        function onKey(event) { if (event.key === "Escape") dismiss(); }
+        el.addEventListener("click", dismiss);
+        document.addEventListener("keydown", onKey);
+      })();
+    </script>
+    <header class="navbar">
+      <a class="brand" href="#hero" aria-label="Venserf beranda" title="Semua Vendor Acara, Satu Tempat">
+        <span class="brand-mark" aria-hidden="true">V</span>
+        <span>venserf</span>
+      </a>
+      <nav class="nav-links" id="primaryNavigation" aria-label="Navigasi utama">
+        <a href="#vendor">Cari Vendor</a>
+        <a href="#cara">Cara Kerja</a>
+        <a href="#bisnis">Untuk Bisnis</a>
+        <a href="/vendor.html" id="vendorPortalLink" hidden>Dashboard Vendor</a>
+        <a href="/account.html" class="mobile-account-link" id="mobileAccountLink">Masuk / Daftar</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-button cart-button" id="openCart" type="button" aria-label="Buka keranjang, 0 unit">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L20.5 7H6" />
+            <circle cx="9.5" cy="19" r="1" />
+            <circle cx="17" cy="19" r="1" />
+          </svg>
+          <span id="cartCount">0</span>
+        </button>
+        <button class="icon-button" id="searchToggle" aria-label="Cari" aria-haspopup="dialog" aria-expanded="false" aria-controls="searchOverlay">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        </button>
+        <a class="text-button" id="signInLink" href="/account.html#login">Masuk</a>
+        <a class="primary-button" id="signUpLink" href="/account.html#signup">Daftar Gratis</a>
+        <details class="profile-menu" id="profileMenu" hidden>
+          <summary class="profile-menu-trigger" aria-label="Buka menu profil">
+            <span class="profile-menu-avatar" id="profileMenuAvatar">V</span>
+            <span id="profileMenuName">Profil</span>
+          </summary>
+          <div class="profile-menu-dropdown">
+            <div class="profile-menu-summary">
+              <strong id="profileMenuNameDetail">Profil Venserf</strong>
+              <span id="profileMenuEmail">-</span>
+            </div>
+            <a href="/account.html#profile">Lihat profil</a>
+            <a href="/vendor.html" id="profileVendorLink" hidden>Dashboard vendor</a>
+            <button type="button" id="profileSignOut">Keluar</button>
+          </div>
+        </details>
+      </div>
+      <button class="menu-button" id="menuButton" type="button" aria-label="Buka menu" aria-controls="primaryNavigation" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </header>
 
-    <main id="top">
-      <section class="catalog-header">
-        <div class="catalog-container">
-          <h1>Cari <span>Vendor</span></h1>
-          <p>Cari vendor acara di sekitar Anda yang sesuai dengan kebutuhan acara dan pesan dengan mudah.</p>
+    <main>
+      <section class="hero" id="hero">
+        <div class="hero-glow hero-glow-left"></div>
+        <div class="hero-glow hero-glow-right"></div>
+        <div class="hero-content">
+          <span class="eyebrow">Marketplace jasa acara terpercaya</span>
+          <h1>Acara besar atau kecil,<br /><em>semuanya lebih mudah.</em></h1>
+          <p>Temukan katering, venue, pemateri, dekorasi, dan vendor terbaik—semua dalam satu pesanan.</p>
+
+          <form class="search-panel" id="eventSearch">
+            <label class="search-field">
+              <span>Kebutuhan Acara</span>
+              <div>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                <input id="needInput" type="text" placeholder="Cari katering, venue..." />
+              </div>
+            </label>
+            <label class="search-field">
+              <span>Tanggal</span>
+              <div>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
+                <input id="dateInput" type="date" />
+              </div>
+            </label>
+            <label class="search-field">
+              <span>Lokasi</span>
+              <div>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <input id="locationInput" type="text" placeholder="Kota atau kabupaten" />
+              </div>
+            </label>
+            <button type="submit" class="search-button">
+              Cari Vendor
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </form>
         </div>
       </section>
 
-      <section class="catalog-section" id="vendor">
-        <div class="catalog-container catalog-layout">
+      <section class="category-section" id="vendor">
+        <div class="section-heading">
+          <div>
+            <span class="section-kicker">MULAI DARI KEBUTUHANMU</span>
+            <h2>Jasa untuk setiap momen</h2>
+          </div>
+          <button type="button" class="quote-link" id="openRfq">Butuh penawaran khusus? Ajukan RFQ →</button>
+        </div>
+        <div class="category-grid">
+          <button class="category-card" data-category="Katering">
+            <div class="category-icon coral">
+              <svg viewBox="0 0 24 24"><path d="M5 15h14l-1 5H6l-1-5Z"/><path d="M8 15V9a4 4 0 0 1 8 0v6M12 5V3M9 11h6"/></svg>
+            </div>
+            <div><strong>Katering</strong><span>Jelajahi layanan</span></div>
+            <b>→</b>
+          </button>
+          <button class="category-card" data-category="Venue">
+            <div class="category-icon gold">
+              <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6M8 11h1M12 11h1M16 11h1"/></svg>
+            </div>
+            <div><strong>Venue</strong><span>Jelajahi lokasi</span></div>
+            <b>→</b>
+          </button>
+          <button class="category-card" data-category="Pemateri">
+            <div class="category-icon sage">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0M9 17h6"/></svg>
+            </div>
+            <div><strong>Pemateri &amp; MC</strong><span>Jelajahi profesional</span></div>
+            <b>→</b>
+          </button>
+          <button class="category-card" data-category="Dekorasi">
+            <div class="category-icon blue">
+              <svg viewBox="0 0 24 24"><path d="M6 21V10l6-6 6 6v11M9 21v-7h6v7M3 21h18"/></svg>
+            </div>
+            <div><strong>Dekorasi &amp; Dekor</strong><span>Jelajahi kebutuhan</span></div>
+            <b>→</b>
+          </button>
+        </div>
+      </section>
+
+      <section class="featured-section" id="katalogVendor">
+        <div class="section-heading">
+          <div>
+            <span class="section-kicker">PILIHAN TERPERCAYA</span>
+            <h2>Vendor populer minggu ini</h2>
+          </div>
+          <a href="#eventSearch" class="view-all">Lihat semua <span>→</span></a>
+        </div>
+        <div class="catalog-layout">
           <aside class="filter-sidebar" aria-label="Filter vendor">
-            <form id="eventSearch" class="filter-form">
-              <div class="filter-sidebar-head">
-                <h2>Filter Vendor</h2>
-                <button type="button" class="filter-reset" id="resetFilters" hidden>Reset</button>
-              </div>
+            <div class="filter-sidebar-head">
+              <h3>Filter Vendor</h3>
+              <button type="button" class="filter-reset" id="resetFilters" hidden>Reset</button>
+            </div>
 
-              <div class="filter-group">
-                <label class="filter-label" for="needInput">Cari Kata Kunci</label>
-                <div class="filter-input-wrap">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-                  <input id="needInput" type="search" placeholder="Mencari..." autocomplete="off" />
-                </div>
+            <div class="filter-group">
+              <label class="filter-label" for="filterKeyword">Cari Kata Kunci</label>
+              <div class="filter-input-wrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                <input id="filterKeyword" type="search" placeholder="Mencari..." autocomplete="off" />
               </div>
+            </div>
 
-              <div class="filter-group">
-                <span class="filter-label">Kategori</span>
-                <div class="filter-radio-list" id="categoryFilterList" role="radiogroup" aria-label="Filter kategori">
-                  <label class="filter-radio">
-                    <input type="radio" name="categoryFilter" value="" checked />
-                    <span>Semua Kategori</span>
-                  </label>
-                </div>
+            <div class="filter-group">
+              <span class="filter-label">Kategori</span>
+              <div class="filter-radio-list" id="categoryFilterList" role="radiogroup" aria-label="Filter kategori">
+                <label class="filter-radio">
+                  <input type="radio" name="categoryFilter" value="" checked />
+                  <span>Semua Kategori</span>
+                </label>
               </div>
+            </div>
 
-              <div class="filter-group">
-                <span class="filter-label">Lokasi</span>
-                <div class="filter-radio-list" id="locationFilterList" role="radiogroup" aria-label="Filter lokasi">
-                  <label class="filter-radio">
-                    <input type="radio" name="locationFilter" value="" checked />
-                    <span>Semua Lokasi</span>
-                  </label>
-                </div>
-                <input id="locationInput" type="hidden" value="" />
+            <div class="filter-group">
+              <span class="filter-label">Lokasi</span>
+              <div class="filter-radio-list" id="locationFilterList" role="radiogroup" aria-label="Filter lokasi">
+                <label class="filter-radio">
+                  <input type="radio" name="locationFilter" value="" checked />
+                  <span>Semua Lokasi</span>
+                </label>
               </div>
+            </div>
 
-              <div class="filter-group">
-                <label class="filter-label" for="dateInput">Tanggal Acara</label>
-                <div class="filter-input-wrap filter-date-wrap">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
-                  <input id="dateInput" type="date" />
-                </div>
+            <div class="filter-group">
+              <label class="filter-label" for="filterDate">Tanggal Acara</label>
+              <div class="filter-input-wrap">
+                <input id="filterDate" type="date" />
               </div>
-            </form>
+            </div>
           </aside>
 
           <div class="catalog-results">
             <div class="catalog-results-head">
-              <h2 id="resultsHeading">Hasil Pencarian (<span id="vendorCount">0</span>)</h2>
-              <button type="button" class="quote-link" id="openRfq">Butuh penawaran khusus? Ajukan RFQ →</button>
+              <h3 id="resultsHeading">Hasil Pencarian (<span id="vendorCount">0</span>)</h3>
             </div>
             <div class="vendor-grid" id="vendorGrid" aria-live="polite">
               <p class="vendor-message">Memuat vendor...</p>
@@ -143,42 +258,33 @@
       </section>
 
       <section class="process-section" id="cara">
-        <div class="catalog-container process-inner">
-          <div class="process-copy">
-            <span class="section-kicker">RINGKAS &amp; TERATUR</span>
-            <h2>Pesan banyak vendor dalam satu alur.</h2>
-            <p>Atur seluruh kebutuhan acara tanpa pindah-pindah aplikasi atau percakapan.</p>
-            <a class="primary-button" href="#vendor">Mulai Rencanakan <span>→</span></a>
-          </div>
-          <div class="process-steps">
-            <article><span>01</span><div><h3>Cari kebutuhanmu</h3><p>Temukan vendor berdasarkan kategori, lokasi, dan tanggal.</p></div></article>
-            <article><span>02</span><div><h3>Susun satu keranjang</h3><p>Gabungkan venue, konsumsi, dan perlengkapan dalam acara yang sama.</p></div></article>
-            <article><span>03</span><div><h3>Terima konfirmasi vendor</h3><p>Tinjau rincian dan konfirmasi kebutuhan acara langsung dengan vendor.</p></div></article>
-          </div>
+        <div class="process-copy">
+          <span class="section-kicker">RINGKAS &amp; TERATUR</span>
+          <h2>Pesan banyak vendor dalam satu alur.</h2>
+          <p>Atur seluruh kebutuhan acara tanpa pindah-pindah aplikasi atau percakapan.</p>
+          <a class="dark-button" href="#eventSearch">Mulai Rencanakan <span>→</span></a>
+        </div>
+        <div class="process-steps">
+          <article><span>01</span><div><h3>Cari kebutuhanmu</h3><p>Temukan vendor berdasarkan kategori, lokasi, dan tanggal.</p></div></article>
+          <article><span>02</span><div><h3>Susun satu keranjang</h3><p>Gabungkan venue, konsumsi, dan perlengkapan dalam acara yang sama.</p></div></article>
+          <article><span>03</span><div><h3>Terima konfirmasi vendor</h3><p>Tinjau rincian dan konfirmasi kebutuhan acara langsung dengan vendor.</p></div></article>
         </div>
       </section>
 
-      <section class="catalog-container">
-        <div class="business-banner" id="bisnis">
-          <div>
-            <span class="section-kicker">UNTUK PENYEDIA JASA</span>
-            <h2>Usahamu siap dilihat banyak orang.</h2>
-            <p>Kelola katalog, jadwal, pesanan, dan pelanggan baru melalui satu dashboard.</p>
-          </div>
-          <a class="primary-button banner-cta" href="/account.html?role=vendor#signup">Gabung sebagai Vendor <span>→</span></a>
+      <section class="business-banner" id="bisnis">
+        <div>
+          <span class="section-kicker">UNTUK PENYEDIA JASA</span>
+          <h2>Usahamu siap dilihat banyak orang.</h2>
+          <p>Kelola katalog, jadwal, pesanan, dan pelanggan baru melalui satu dashboard.</p>
         </div>
+        <a class="cream-button" href="/account.html?role=vendor#signup">Gabung sebagai Vendor <span>→</span></a>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="catalog-container footer-inner">
-        <a class="brand footer-brand" href="#top" aria-label="Kembali ke atas">
-          <span class="brand-wordmark"><strong>Ven</strong><span>serf</span></span>
-          <small class="brand-tagline">Semua Vendor Acara, Satu Tempat</small>
-        </a>
-        <p>Marketplace jasa acara untuk setiap momen.</p>
-        <span>© 2026 Venserf</span>
-      </div>
+    <footer>
+      <a class="brand footer-brand" href="#hero" aria-label="Kembali ke atas"><span class="brand-mark" aria-hidden="true">V</span><span>venserf</span><small class="brand-tagline">Semua Vendor Acara, Satu Tempat</small></a>
+      <p>Marketplace jasa acara untuk setiap momen.</p>
+      <span>© 2026 Venserf</span>
     </footer>
 
     <dialog class="app-dialog" id="bookingDialog">
