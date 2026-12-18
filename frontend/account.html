@@ -146,6 +146,7 @@
             <a class="customer-dashboard-link" href="#myBookings">Pesanan saya</a>
             <a class="customer-dashboard-link" href="#myQuotes">Penawaran</a>
             <a href="#savedVendors">Vendor tersimpan</a>
+            <a id="sidebarVendorProfileLink" href="#vendorBusinessPanel" hidden>Profil bisnis vendor</a>
             <a id="sidebarBecomeVendorLink" href="/account.html?role=vendor#signup" hidden>Daftar sebagai vendor</a>
             <a id="sidebarVendorLink" href="/vendor.html" hidden>Dashboard vendor</a>
           </nav>
@@ -167,6 +168,11 @@
             <article class="dashboard-metric"><span>Pesanan</span><strong id="customerOrderCount">0</strong><small>Semua pesanan Anda</small></article>
             <article class="dashboard-metric"><span>Penawaran</span><strong id="customerQuoteCount">0</strong><small>Penawaran vendor</small></article>
             <article class="dashboard-metric"><span>Vendor tersimpan</span><strong id="customerFavoriteCount">0</strong><small>Favorit Anda</small></article>
+          </section>
+          <section id="vendorMetrics" class="dashboard-metrics" aria-label="Ringkasan bisnis vendor" hidden>
+            <article class="dashboard-metric"><span>Layanan aktif</span><strong id="vendorProfileServiceCount">0</strong><small>Terdaftar di katalog</small></article>
+            <article class="dashboard-metric"><span>Jadwal tersedia</span><strong id="vendorProfileSlotCount">0</strong><small>Slot kalender aktif</small></article>
+            <article class="dashboard-metric"><span>Pesanan masuk</span><strong id="vendorProfileBookingCount">0</strong><small>Menunggu konfirmasi</small></article>
           </section>
           <section class="account-card profile-card dashboard-panel" id="profileCard" hidden>
             <div class="panel-heading">
@@ -248,10 +254,41 @@
               <label>Bio / keterangan<textarea name="bio" rows="3" maxlength="500"></textarea></label>
               <button class="primary-button" type="submit">Simpan profil</button>
             </form>
+            <div id="customerVendorCta" class="vendor-upgrade-notice" hidden>
+              <p><strong>Punya usaha jasa acara?</strong> Daftarkan bisnis katering, venue, dekorasi, atau tim kreatif Anda di Venserf.</p>
+              <div class="vendor-upgrade-actions">
+                <a class="primary-button" href="/account.html?role=vendor#signup">Daftar Akun Vendor →</a>
+              </div>
+            </div>
             <div class="profile-actions">
               <a class="primary-button" id="profilePrimaryAction" href="/">Kembali ke beranda</a>
             </div>
             <p id="profileStatus" class="form-status" role="status"></p>
+          </section>
+          <section id="vendorBusinessPanel" class="account-card account-bookings dashboard-panel" hidden>
+            <div class="panel-heading">
+              <div class="profile-heading">
+                <div class="profile-avatar" id="vendorBusinessLogo" aria-hidden="true">V</div>
+                <div>
+                  <span class="section-kicker">PROFIL BISNIS VENDOR</span>
+                  <h2 id="vendorBusinessName">Profil usaha belum dilengkapi</h2>
+                  <p id="vendorBusinessMeta" class="upload-hint">Lengkapi detail bisnis agar tampil di katalog Venserf.</p>
+                </div>
+              </div>
+              <span id="vendorVerifyBadge" class="dashboard-badge">Menunggu verifikasi</span>
+            </div>
+            <dl class="profile-details">
+              <div><dt>Kategori jasa</dt><dd id="vendorBusinessCategory">-</dd></div>
+              <div><dt>Lokasi usaha</dt><dd id="vendorBusinessLocation">-</dd></div>
+              <div><dt>Telepon bisnis</dt><dd id="vendorBusinessPhone">-</dd></div>
+              <div><dt>Status katalog</dt><dd id="vendorBusinessStatus">-</dd></div>
+            </dl>
+            <p id="vendorBusinessDescription" class="vendor-business-desc"></p>
+            <div id="vendorBusinessContacts" class="contact-links"></div>
+            <div class="profile-actions">
+              <a class="primary-button" href="/vendor.html">Kelola Dashboard Vendor</a>
+              <a class="text-button" href="/vendor.html#vendorProfile">Edit Profil &amp; Logo Bisnis →</a>
+            </div>
           </section>
           <section id="myBookings" class="account-card account-bookings dashboard-panel" hidden>
             <div class="panel-heading"><div><span class="section-kicker">AKTIVITAS</span><h2>Pesanan saya</h2></div><a href="/#vendor" class="text-button">Cari vendor</a></div>

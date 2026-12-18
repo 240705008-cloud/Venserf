@@ -683,6 +683,8 @@ footer > span { color: #989f9b; font-size: 12px; }
 .vendor-upgrade-notice p { margin: 0 0 10px; }
 .vendor-upgrade-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .vendor-upgrade-actions .text-button { padding: 6px 10px; color: var(--green); font-size: 12.5px; }
+.vendor-business-desc { margin: 14px 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+#customerVendorCta { margin-top: 22px; }
 .auth-secondary[hidden] { display: none; }
 .account-form { display: flex; flex-direction: column; gap: 15px; }
 .account-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }

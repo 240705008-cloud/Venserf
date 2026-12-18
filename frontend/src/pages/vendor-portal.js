@@ -48,8 +48,20 @@ const serviceGallerySaveButton = document.querySelector("#serviceGallerySaveButt
 const serviceGalleryEditor = document.querySelector("#serviceGalleryEditor");
 const serviceGalleryCount = document.querySelector("#serviceGalleryCount");
 let currentVendor = null;
+let currentLogoUrl = null;
 let editingServiceId = null;
 let galleryImages = [];
+
+function readContactValues() {
+  return {
+    whatsapp: String(profileForm.elements.whatsapp?.value ?? "").trim() || null,
+    contact_email: String(profileForm.elements.contact_email?.value ?? "").trim() || null,
+    instagram: String(profileForm.elements.instagram?.value ?? "").trim() || null,
+    telegram: String(profileForm.elements.telegram?.value ?? "").trim() || null,
+    tiktok: String(profileForm.elements.tiktok?.value ?? "").trim() || null,
+    website: String(profileForm.elements.website?.value ?? "").trim() || null,
+  };
+}
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -166,7 +178,8 @@ async function loadVendorExtras() {
     for (const field of ["whatsapp", "contact_email", "instagram", "telegram", "tiktok", "website"]) {
       if (profileForm.elements[field]) profileForm.elements[field].value = contacts[field] ?? "";
     }
-    setPreview(vendorLogoPreview, contacts.logo_url, currentVendor?.name);
+    currentLogoUrl = contacts.logo_url ?? null;
+    setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
   } catch (error) {
     setStatus(`Kontak vendor gagal dimuat: ${error.message}`, true);
   }
@@ -384,8 +397,9 @@ async function initialize() {
       profileForm.elements.location.value = currentVendor.location;
       profileForm.elements.phone.value = currentVendor.phone ?? "";
       profileForm.elements.description.value = currentVendor.description ?? "";
-      await refreshVendorData();
+      await Promise.all([refreshVendorData(), loadVendorExtras()]);
     } else {
+      await loadVendorExtras();
       setStatus("Lengkapi profil vendor terlebih dahulu untuk mengelola layanan dan jadwal.");
       serviceList.textContent = "Simpan profil vendor untuk mulai mengelola layanan.";
       slotList.textContent = "Simpan profil vendor untuk mengelola kalender.";
@@ -409,12 +423,110 @@ profileForm.addEventListener("submit", async (event) => {
   };
   try {
     await saveMyVendor(currentVendor?.id, vendor);
+    await saveVendorContacts({ ...readContactValues(), logo_url: currentLogoUrl });
     const result = await getMyVendor();
     currentVendor = result.vendor;
-    setStatus("Profil vendor tersimpan.");
+    setStatus("Profil dan kontak vendor tersimpan.");
     await refreshVendorData();
   } catch (error) {
     setStatus(`Gagal menyimpan profil: ${error.message}`, true);
+  }
+});
+
+vendorLogoInput.addEventListener("change", () => {
+  const file = vendorLogoInput.files?.[0];
+  if (!file) return;
+  setPreview(vendorLogoPreview, URL.createObjectURL(file), currentVendor?.name);
+});
+
+vendorLogoUploadButton.addEventListener("click", async () => {
+  const file = vendorLogoInput.files?.[0];
+  if (!file) {
+    setStatus("Pilih gambar logo terlebih dahulu.", true);
+    return;
+  }
+  vendorLogoUploadButton.disabled = true;
+  setStatus("Mengunggah logo vendor...");
+  try {
+    const logoUrl = await uploadImage(file, "vendor-logos");
+    const saved = await saveVendorContacts({ ...readContactValues(), logo_url: logoUrl });
+    currentLogoUrl = saved.logo_url ?? logoUrl;
+    setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
+    vendorLogoInput.value = "";
+    if (!currentVendor) {
+      const result = await getMyVendor();
+      currentVendor = result.vendor;
+    }
+    setStatus("Logo vendor berhasil diunggah dan disimpan.");
+  } catch (error) {
+    setStatus(`Gagal menyimpan logo vendor: ${error.message}`, true);
+  } finally {
+    vendorLogoUploadButton.disabled = false;
+  }
+});
+
+serviceGalleryAddButton.addEventListener("click", async () => {
+  const files = [...(serviceGalleryInput.files ?? [])];
+  if (!files.length) {
+    setStatus("Pilih satu atau beberapa foto paket terlebih dahulu.", true);
+    return;
+  }
+  if (galleryImages.length + files.length > 10) {
+    setStatus("Maksimal 10 foto per layanan.", true);
+    return;
+  }
+  serviceGalleryAddButton.disabled = true;
+  setStatus("Mengunggah foto galeri...");
+  try {
+    for (const file of files) {
+      const url = await uploadImage(file, "services");
+      galleryImages.push({ image_url: url, caption: "" });
+    }
+    serviceGalleryInput.value = "";
+    renderGalleryEditor();
+    if (editingServiceId) {
+      galleryImages = await saveServiceImages(
+        editingServiceId,
+        galleryImages.map((image, position) => ({
+          image_url: image.image_url,
+          caption: image.caption?.trim() || null,
+          position,
+        })),
+      );
+      renderGalleryEditor();
+      setStatus("Foto berhasil diunggah dan disimpan ke galeri layanan.");
+    } else {
+      setStatus("Foto berhasil diunggah. Klik 'Simpan layanan' untuk menyimpan bersama layanan.");
+    }
+  } catch (error) {
+    setStatus(`Gagal mengunggah foto galeri: ${error.message}`, true);
+  } finally {
+    serviceGalleryAddButton.disabled = false;
+  }
+});
+
+serviceGallerySaveButton.addEventListener("click", async () => {
+  if (!editingServiceId) {
+    setStatus("Pilih 'Ubah' pada layanan atau simpan layanan baru terlebih dahulu.", true);
+    return;
+  }
+  serviceGallerySaveButton.disabled = true;
+  setStatus("Menyimpan susunan galeri...");
+  try {
+    galleryImages = await saveServiceImages(
+      editingServiceId,
+      galleryImages.map((image, position) => ({
+        image_url: image.image_url,
+        caption: image.caption?.trim() || null,
+        position,
+      })),
+    );
+    renderGalleryEditor();
+    setStatus("Susunan galeri berhasil disimpan.");
+  } catch (error) {
+    setStatus(`Gagal menyimpan galeri: ${error.message}`, true);
+  } finally {
+    serviceGallerySaveButton.disabled = false;
   }
 });
 
@@ -424,17 +536,29 @@ serviceForm.addEventListener("submit", async (event) => {
   const data = new FormData(serviceForm);
   const serviceId = data.get("id") ? Number(data.get("id")) : null;
   try {
-    await saveService(serviceId, {
+    const saved = await saveService(serviceId, {
       vendor_id: currentVendor.id,
       name: String(data.get("name")).trim(),
       description: String(data.get("description")).trim() || null,
       price: Number(data.get("price")),
       price_unit: String(data.get("price_unit")).trim(),
       minimum_order: Number(data.get("minimum_order")),
+      image_url: galleryImages[0]?.image_url ?? null,
     });
+    const savedId = Number(saved?.id ?? serviceId);
+    if (savedId && (galleryImages.length > 0 || serviceId)) {
+      await saveServiceImages(
+        savedId,
+        galleryImages.map((image, position) => ({
+          image_url: image.image_url,
+          caption: image.caption?.trim() || null,
+          position,
+        })),
+      );
+    }
     resetServiceForm();
     await loadServices();
-    setStatus("Layanan tersimpan.");
+    setStatus("Layanan dan galeri tersimpan.");
   } catch (error) {
     setStatus(`Gagal menyimpan layanan: ${error.message}`, true);
   }
@@ -464,6 +588,14 @@ slotForm.addEventListener("submit", async (event) => {
     setStatus(`Gagal menambahkan slot: ${error.message}`, true);
   }
 });
+
+const chat = createChat(getCurrentProfile, (error) => {
+  setStatus(`Pesan gagal: ${error.message}`, true);
+});
+const vendorOpenChat = document.querySelector("#vendorOpenChat");
+if (vendorOpenChat) {
+  vendorOpenChat.addEventListener("click", () => chat.open());
+}
 
 document.querySelector("#vendorSignOut").addEventListener("click", async () => {
   try {

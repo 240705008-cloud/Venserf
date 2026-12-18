@@ -5,6 +5,7 @@ import {
   signIn,
   signOut,
   signUp,
+  updateCurrentAvatar,
   updateCurrentProfile,
   updatePassword,
 } from "../services/auth.js";
@@ -12,6 +13,9 @@ import {
   acceptQuotation,
   getMyOrders,
   getMyQuotations,
+  getServicesForVendor,
+  getSlotsForVendor,
+  getVendorInbox,
 } from "../services/marketplace.js";
 import {
   getMyVendor,
@@ -19,6 +23,7 @@ import {
   getVendorCatalog,
   saveMyVendor,
 } from "../services/vendors.js";
+import { getVendorContacts } from "../services/social.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
 import { uploadImage } from "../services/media.js";
 import { createChat } from "../ui/chat.js";
@@ -53,6 +58,10 @@ const existingAccountVendorNotice = document.querySelector("#existingAccountVend
 const currentSessionSummary = document.querySelector("#currentSessionSummary");
 const switchToVendorSignOut = document.querySelector("#switchToVendorSignOut");
 const sidebarBecomeVendorLink = document.querySelector("#sidebarBecomeVendorLink");
+const sidebarVendorProfileLink = document.querySelector("#sidebarVendorProfileLink");
+const vendorMetrics = document.querySelector("#vendorMetrics");
+const vendorBusinessPanel = document.querySelector("#vendorBusinessPanel");
+const customerVendorCta = document.querySelector("#customerVendorCta");
 const REMEMBERED_EMAIL_KEY = "venserf-remembered-email";
 let activeProfile = null;
 
@@ -379,25 +388,22 @@ avatarInput.addEventListener("change", () => {
 avatarUploadButton.addEventListener("click", async () => {
   const file = avatarInput.files?.[0];
   if (!file) {
+    profileStatus.classList.add("vendor-error");
     profileStatus.textContent = "Pilih gambar terlebih dahulu.";
     return;
   }
   avatarUploadButton.disabled = true;
+  profileStatus.classList.remove("vendor-error");
   profileStatus.textContent = "Mengunggah foto profil...";
   try {
     const avatarUrl = await uploadImage(file, "avatars");
-    const data = new FormData(profileForm);
-    const profile = await updateCurrentProfile({
-      username: data.get("username"),
-      full_name: data.get("full_name"),
-      phone: data.get("phone"),
-      address: data.get("address"),
-      bio: data.get("bio"),
-      avatar_url: avatarUrl,
-    });
-    displayProfile(profile);
+    const updated = await updateCurrentAvatar(avatarUrl);
+    activeProfile = { ...(activeProfile ?? {}), ...updated, avatar_url: updated?.avatar_url ?? avatarUrl };
+    displayProfile(activeProfile);
+    avatarInput.value = "";
     profileStatus.textContent = "Foto profil berhasil disimpan.";
   } catch (error) {
+    profileStatus.classList.add("vendor-error");
     profileStatus.textContent = `Gagal menyimpan foto profil: ${error.message}`;
   } finally {
     avatarUploadButton.disabled = false;
@@ -456,12 +462,21 @@ getCurrentProfile()
     if (sidebarBecomeVendorLink) {
       sidebarBecomeVendorLink.hidden = profile.role === "vendor";
     }
+    if (sidebarVendorProfileLink) {
+      sidebarVendorProfileLink.hidden = profile.role !== "vendor";
+    }
+    if (customerVendorCta) {
+      customerVendorCta.hidden = profile.role === "vendor";
+    }
 
     const primaryAction = document.querySelector("#profilePrimaryAction");
     if (profile.role === "vendor") {
       primaryAction.href = "/vendor.html";
       primaryAction.textContent = "Buka dashboard vendor";
+      if (vendorMetrics) vendorMetrics.hidden = false;
+      if (vendorBusinessPanel) vendorBusinessPanel.hidden = false;
       await ensureVendorProfile(profile);
+      await loadVendorSummaryForProfile(profile);
       savedVendorsSection.hidden = false;
       await loadSavedVendors();
       return;
@@ -486,6 +501,85 @@ async function ensureVendorProfile(profile) {
   if (result.vendor || !profile.vendor_signup) return;
   await saveMyVendor(null, profile.vendor_signup);
   profileStatus.textContent = "Data usaha dari pendaftaran berhasil disiapkan. Profil dapat ditinjau di dashboard vendor.";
+}
+
+async function loadVendorSummaryForProfile(profile) {
+  try {
+    const [{ vendor }, categories, contacts] = await Promise.all([
+      getMyVendor(),
+      getServiceCategories().catch(() => []),
+      getVendorContacts().catch(() => ({})),
+    ]);
+
+    const nameEl = document.querySelector("#vendorBusinessName");
+    const metaEl = document.querySelector("#vendorBusinessMeta");
+    const logoEl = document.querySelector("#vendorBusinessLogo");
+    const verifyEl = document.querySelector("#vendorVerifyBadge");
+    const categoryEl = document.querySelector("#vendorBusinessCategory");
+    const locationEl = document.querySelector("#vendorBusinessLocation");
+    const phoneEl = document.querySelector("#vendorBusinessPhone");
+    const statusEl = document.querySelector("#vendorBusinessStatus");
+    const descEl = document.querySelector("#vendorBusinessDescription");
+    const contactsEl = document.querySelector("#vendorBusinessContacts");
+
+    if (!vendor) {
+      nameEl.textContent = profile.vendor_signup?.name || "Profil usaha belum disimpan";
+      metaEl.textContent = "Buka Dashboard Vendor untuk melengkapi profil bisnis dan menambah layanan.";
+      setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? null }, nameEl.textContent);
+      verifyEl.textContent = "Belum lengkap";
+      verifyEl.classList.remove("verified");
+      categoryEl.textContent = "-";
+      locationEl.textContent = profile.vendor_signup?.location || "-";
+      phoneEl.textContent = profile.vendor_signup?.phone || "-";
+      statusEl.textContent = "Belum aktif";
+      descEl.textContent = profile.vendor_signup?.description || "";
+      contactsEl.replaceChildren();
+      return;
+    }
+
+    const categoryName = categories.find((c) => c.id === vendor.category_id)?.name ?? `Kategori #${vendor.category_id}`;
+    nameEl.textContent = vendor.name;
+    metaEl.textContent = `${categoryName} · ${vendor.location}`;
+    setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? null }, vendor.name);
+    verifyEl.textContent = vendor.is_verified ? "✓ Terverifikasi" : "Menunggu verifikasi";
+    verifyEl.classList.toggle("verified", Boolean(vendor.is_verified));
+    categoryEl.textContent = categoryName;
+    locationEl.textContent = vendor.location || "-";
+    phoneEl.textContent = vendor.phone || "-";
+    statusEl.textContent = vendor.is_active ? "Aktif di katalog" : "Nonaktif";
+    descEl.textContent = vendor.description || "Belum ada deskripsi usaha.";
+
+    contactsEl.replaceChildren();
+    const channels = [
+      contacts?.whatsapp ? `WhatsApp: ${contacts.whatsapp}` : null,
+      contacts?.instagram ? `Instagram: @${contacts.instagram.replace(/^@/, "")}` : null,
+      contacts?.contact_email ? `Email: ${contacts.contact_email}` : null,
+      contacts?.website ? `Web: ${contacts.website}` : null,
+    ].filter(Boolean);
+    for (const label of channels) {
+      const chip = document.createElement("span");
+      chip.className = "contact-chip";
+      chip.textContent = label;
+      contactsEl.append(chip);
+    }
+
+    const [services, slots, inbox] = await Promise.all([
+      getServicesForVendor(vendor.id).catch(() => []),
+      getSlotsForVendor(vendor.id).catch(() => []),
+      getVendorInbox().catch(() => ({ bookings: [] })),
+    ]);
+    document.querySelector("#vendorProfileServiceCount").textContent = String(
+      services.filter((service) => service.is_active).length,
+    );
+    document.querySelector("#vendorProfileSlotCount").textContent = String(
+      slots.filter((slot) => slot.status === "available").length,
+    );
+    document.querySelector("#vendorProfileBookingCount").textContent = String(
+      (inbox.bookings ?? []).filter((booking) => booking.item_status === "waiting_confirmation").length,
+    );
+  } catch (error) {
+    console.warn("Ringkasan bisnis vendor gagal dimuat:", error);
+  }
 }
 
 function setAvatarElement(element, profile, name) {

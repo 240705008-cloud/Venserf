@@ -18,6 +18,7 @@ function profileFromSession(user) {
     phone: metadata.phone ?? null,
     address: metadata.address ?? null,
     bio: metadata.bio ?? null,
+    avatar_url: metadata.avatar_url ?? null,
     role: metadata.role === "vendor" ? "vendor" : "customer",
     email: user.email,
     email_confirmed: Boolean(user.email_confirmed_at),
@@ -142,5 +143,19 @@ export async function signOut() {
 }
 
 export async function updateCurrentProfile(profile) {
+  if (Object.prototype.hasOwnProperty.call(profile, "avatar_url")) {
+    await getClient().auth.updateUser({ data: { avatar_url: profile.avatar_url ?? null } });
+  }
   return apiRequest("/auth/profile", { method: "PUT", body: profile });
+}
+
+export async function updateCurrentAvatar(avatarUrl) {
+  const { error: authError } = await getClient().auth.updateUser({
+    data: { avatar_url: avatarUrl ?? null },
+  });
+  if (authError) throw authError;
+  return apiRequest("/auth/avatar", {
+    method: "PATCH",
+    body: { avatar_url: avatarUrl ?? null },
+  });
 }

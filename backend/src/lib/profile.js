@@ -16,7 +16,7 @@ function optionalProfileText(value, label, maxLength) {
 }
 
 // Avatar opsional: null/'' dinormalisasi menjadi null, URL harus http/https.
-function optionalAvatarUrl(value) {
+export function optionalAvatarUrl(value) {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || value.length > 1000) {
     throw new ApiError(400, "URL avatar maksimal 1000 karakter.");

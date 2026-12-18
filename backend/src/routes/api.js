@@ -6,7 +6,7 @@ import {
   getDataOrThrow,
   isSupabaseConfigured,
 } from "../lib/supabase.js";
-import { validateProfile } from "../lib/profile.js";
+import { optionalAvatarUrl, validateProfile } from "../lib/profile.js";
 
 const router = Router();
 
@@ -161,7 +161,7 @@ function validateService(input, vendorId) {
   if (!Number.isFinite(price) || price < 0) {
     throw new ApiError(400, "Harga layanan harus berupa angka nol atau lebih.");
   }
-  return {
+  const service = {
     vendor_id: vendorId,
     name: requireText(input.name, "Nama layanan", 140),
     description: typeof input.description === "string" && input.description.trim()
@@ -171,6 +171,10 @@ function validateService(input, vendorId) {
     price_unit: requireText(input.price_unit, "Satuan harga", 30),
     minimum_order: requirePositiveInteger(input.minimum_order, "Minimum pesanan"),
   };
+  if (Object.prototype.hasOwnProperty.call(input, "image_url")) {
+    service.image_url = optionalUrl(input.image_url, "URL gambar");
+  }
+  return service;
 }
 
 router.get("/health", (_req, res) => {
@@ -329,7 +333,7 @@ protectedRouter.get("/auth/me", requireAuth, (req, res) => {
     phone: req.profile.phone,
     address: req.profile.address,
     bio: req.profile.bio,
-    avatar_url: req.profile.avatar_url ?? null,
+    avatar_url: req.profile.avatar_url ?? req.user.user_metadata?.avatar_url ?? null,
     role: req.profile.role,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
@@ -362,6 +366,26 @@ protectedRouter.put("/auth/profile", requireAuth, asyncRoute(async (req, res) =>
   }
   res.json({
     ...getDataOrThrow(result),
+    avatar_url: result.data?.avatar_url ?? payload.avatar_url ?? req.user.user_metadata?.avatar_url ?? null,
+    email: req.user.email,
+    email_confirmed: Boolean(req.user.email_confirmed_at),
+  });
+}));
+
+protectedRouter.patch("/auth/avatar", requireAuth, asyncRoute(async (req, res) => {
+  const avatarUrl = optionalAvatarUrl(req.body?.avatar_url);
+  const result = await req.supabase
+    .from("profiles")
+    .update({ avatar_url: avatarUrl })
+    .eq("id", req.user.id)
+    .select("id, username, full_name, phone, address, bio, role, avatar_url")
+    .maybeSingle();
+  if (result.error && !isMissingColumnError(result.error)) {
+    throw result.error;
+  }
+  res.json({
+    ...(result.data ?? req.profile),
+    avatar_url: result.data?.avatar_url ?? avatarUrl,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
   });
@@ -795,26 +819,32 @@ protectedRouter.put("/vendor/services/:id/images", requireAuth, requireRole("ven
   if (!service) throw new ApiError(404, "Layanan tidak ditemukan.");
 
   const input = req.body ?? {};
-  if (!Array.isArray(input.images) || input.images.length < 1 || input.images.length > 10) {
-    throw new ApiError(400, "Gambar layanan harus berisi 1 sampai 10 item.");
+  if (!Array.isArray(input.images) || input.images.length > 10) {
+    throw new ApiError(400, "Gambar layanan maksimal 10 item.");
   }
   const images = input.images.map((image, index) => ({
     service_id: serviceId,
     image_url: requireImageUrl(image?.image_url, `URL gambar ke-${index + 1}`),
     caption: optionalText(image?.caption, `Keterangan gambar ke-${index + 1}`, 200),
-    position: optionalPosition(image?.position),
+    position: optionalPosition(image?.position ?? index),
   }));
 
-  // Transaksi manual: hapus galeri lama lalu masukkan daftar baru.
-  // getDataOrThrow memastikan kegagalan dilempar sebagai ApiError.
+  // Transaksi manual: hapus galeri lama lalu masukkan daftar baru + sinkronkan cover layanan.
   getDataOrThrow(await req.supabase
     .from("service_images").delete().eq("service_id", serviceId));
-  const result = await req.supabase
-    .from("service_images")
-    .insert(images)
-    .select("id, image_url, caption, position")
-    .order("position");
-  res.json(getDataOrThrow(result));
+  const savedImages = images.length
+    ? getDataOrThrow(await req.supabase
+      .from("service_images")
+      .insert(images)
+      .select("id, image_url, caption, position")
+      .order("position"))
+    : [];
+  getDataOrThrow(await req.supabase
+    .from("services")
+    .update({ image_url: savedImages[0]?.image_url ?? null })
+    .eq("id", serviceId)
+    .eq("vendor_id", vendor.id));
+  res.json(savedImages);
 }));
 
 protectedRouter.get("/conversations", requireAuth, asyncRoute(async (req, res) => {

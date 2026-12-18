@@ -578,7 +578,7 @@ async function refreshProfile() {
     signInLink.hidden = false;
     signUpLink.hidden = false;
     signUpLink.textContent = "Daftar Gratis";
-    signUpLink.href = "/account.html#signup";
+    signUpLink.href = "/account.html?role=vendor#signup";
     profileMenu.hidden = true;
     profileMenu.removeAttribute("open");
     mobileAccountLink.textContent = "Masuk / Daftar";
