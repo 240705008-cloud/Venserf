@@ -32,3 +32,5 @@ Build: `npm --prefix frontend run build` → `frontend/dist`.
 - CSS ada di `assets/css/styles.css`; tidak ada CSS per halaman.
 - Scrollbar disembunyikan secara global, tetapi scrolling tetap berfungsi.
 - Tombol kembali memakai `.back-button` agar tetap tampil di layar kecil (`.view-all` sengaja disembunyikan di mobile).
+- URL foto profil/logo dicadangkan di `localStorage` (`venserf:*`) supaya tetap tampil saat kolom database belum tersedia; cadangan ini bukan pengganti penyimpanan Supabase.
+- Pelanggan bisa membatalkan pesanan dari halaman akun serta mengubah/menghapus ulasannya di halaman detail vendor.

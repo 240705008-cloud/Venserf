@@ -35,7 +35,9 @@ Frontend Vite (folder `frontend`) diproxy ke API lokal lewat `vite.config.js`.
 - `GET /api/categories`
 - `GET /api/vendors`
 - `GET /api/slots?date=YYYY-MM-DD&serviceIds=...`
-- `GET/PUT /api/auth/me` & `/api/auth/profile` (auth)
+- `GET /api/auth/me`, `PUT /api/auth/profile`, `PATCH /api/auth/avatar` (auth)
+- `PATCH /api/orders/:id/cancel` (pelanggan, sebelum pesanan diproses)
+- `POST /api/reviews`, `PATCH /api/reviews/:id`, `DELETE /api/reviews/:id` (pelanggan)
 - Endpoint booking/RFQ/vendor dashboard (auth + role sesuai route)
 
 ## Deploy

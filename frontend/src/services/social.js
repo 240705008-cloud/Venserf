@@ -12,6 +12,14 @@ export function submitReview(payload) {
   return apiRequest("/reviews", { method: "POST", body: payload });
 }
 
+export function updateReview(reviewId, payload) {
+  return apiRequest(`/reviews/${reviewId}`, { method: "PATCH", body: payload });
+}
+
+export function deleteReview(reviewId) {
+  return apiRequest(`/reviews/${reviewId}`, { method: "DELETE" });
+}
+
 export function getVendorContacts() {
   return apiRequest("/vendor/contacts");
 }

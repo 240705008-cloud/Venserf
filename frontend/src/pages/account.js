@@ -11,6 +11,7 @@ import {
 } from "../services/auth.js";
 import {
   acceptQuotation,
+  cancelMyOrder,
   getMyOrders,
   getMyQuotations,
   getServicesForVendor,
@@ -26,6 +27,7 @@ import {
 import { getVendorContacts } from "../services/social.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
 import { uploadImage } from "../services/media.js";
+import { getCachedVendorLogo } from "../services/profile-media.js";
 import { createChat } from "../ui/chat.js";
 
 const authCard = document.querySelector("#authCard");
@@ -401,7 +403,9 @@ avatarUploadButton.addEventListener("click", async () => {
     activeProfile = { ...(activeProfile ?? {}), ...updated, avatar_url: updated?.avatar_url ?? avatarUrl };
     displayProfile(activeProfile);
     avatarInput.value = "";
-    profileStatus.textContent = "Foto profil berhasil disimpan.";
+    profileStatus.textContent = updated?.persisted === false
+      ? "Foto tampil di akun ini, tetapi kolom avatar di database belum tersedia. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase lalu unggah ulang."
+      : "Foto profil berhasil disimpan.";
   } catch (error) {
     profileStatus.classList.add("vendor-error");
     profileStatus.textContent = `Gagal menyimpan foto profil: ${error.message}`;
@@ -525,7 +529,7 @@ async function loadVendorSummaryForProfile(profile) {
     if (!vendor) {
       nameEl.textContent = profile.vendor_signup?.name || "Profil usaha belum disimpan";
       metaEl.textContent = "Buka Dashboard Vendor untuk melengkapi profil bisnis dan menambah layanan.";
-      setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? null }, nameEl.textContent);
+      setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor?.id) }, nameEl.textContent);
       verifyEl.textContent = "Belum lengkap";
       verifyEl.classList.remove("verified");
       categoryEl.textContent = "-";
@@ -540,7 +544,7 @@ async function loadVendorSummaryForProfile(profile) {
     const categoryName = categories.find((c) => c.id === vendor.category_id)?.name ?? `Kategori #${vendor.category_id}`;
     nameEl.textContent = vendor.name;
     metaEl.textContent = `${categoryName} · ${vendor.location}`;
-    setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? null }, vendor.name);
+    setAvatarElement(logoEl, { avatar_url: contacts?.logo_url ?? getCachedVendorLogo(vendor.id) }, vendor.name);
     verifyEl.textContent = vendor.is_verified ? "✓ Terverifikasi" : "Menunggu verifikasi";
     verifyEl.classList.toggle("verified", Boolean(vendor.is_verified));
     categoryEl.textContent = categoryName;
@@ -693,6 +697,28 @@ async function loadOrders(customerId) {
     serviceDetail.textContent = services;
     details.append(title, detail, serviceDetail);
     row.append(details);
+    const cancellable = ["draft", "waiting_confirmation", "waiting_payment", "paid", "confirmed"];
+    if (cancellable.includes(order.status)) {
+      const actions = document.createElement("div");
+      actions.className = "admin-actions";
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "button";
+      cancelButton.className = "text-button";
+      cancelButton.textContent = "Batalkan pesanan";
+      cancelButton.addEventListener("click", async () => {
+        if (!window.confirm(`Batalkan pesanan "${order.event_name}"?`)) return;
+        cancelButton.disabled = true;
+        try {
+          await cancelMyOrder(order.id);
+          await loadOrders(customerId);
+        } catch (error) {
+          window.alert(`Gagal membatalkan pesanan: ${error.message}`);
+          cancelButton.disabled = false;
+        }
+      });
+      actions.append(cancelButton);
+      row.append(actions);
+    }
     bookingList.append(row);
   }
 }

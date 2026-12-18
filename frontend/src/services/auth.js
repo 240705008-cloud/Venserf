@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase.js";
 import { apiRequest } from "../lib/api.js";
+import { cacheAvatar, getCachedAvatar } from "./profile-media.js";
 
 function getClient() {
   if (!supabase) {
@@ -32,13 +33,21 @@ export async function getCurrentProfile() {
   if (sessionError) throw sessionError;
   if (!sessionData.session) return null;
 
+  const userId = sessionData.session.user.id;
   try {
-    return await apiRequest("/auth/me");
+    const profile = await apiRequest("/auth/me");
+    if (!profile.avatar_url) {
+      const cached = getCachedAvatar(userId);
+      if (cached) profile.avatar_url = cached;
+    }
+    return profile;
   } catch (error) {
     // Akun Supabase sudah valid. Profil backend boleh gagal sementara
     // (misal migrasi belum jalan) tanpa menggagalkan login/daftar.
     console.warn("Gagal memuat profil dari API, memakai data sesi:", error);
-    return profileFromSession(sessionData.session.user);
+    const fallback = profileFromSession(sessionData.session.user);
+    if (!fallback.avatar_url) fallback.avatar_url = getCachedAvatar(userId);
+    return fallback;
   }
 }
 
@@ -150,12 +159,14 @@ export async function updateCurrentProfile(profile) {
 }
 
 export async function updateCurrentAvatar(avatarUrl) {
-  const { error: authError } = await getClient().auth.updateUser({
+  const { data, error: authError } = await getClient().auth.updateUser({
     data: { avatar_url: avatarUrl ?? null },
   });
   if (authError) throw authError;
-  return apiRequest("/auth/avatar", {
+  const result = await apiRequest("/auth/avatar", {
     method: "PATCH",
     body: { avatar_url: avatarUrl ?? null },
   });
+  cacheAvatar(data?.user?.id, avatarUrl ?? null);
+  return result;
 }

@@ -32,3 +32,5 @@ npm test          # test backend saja
 - Endpoint `GET /api/version` dipakai untuk memastikan Vercel memakai deploy terbaru.
 - Scrollbar sengaja disembunyikan lewat CSS global, tetapi scrolling tetap berfungsi — jangan menghapus aturan `overflow` yang diperlukan.
 - Tombol kembali di `vendor-detail.html` memakai class `.back-button` (bukan `.view-all`, yang disembunyikan di layar kecil).
+- Foto profil/logo diunggah ke bucket `venserf-media` lalu URL-nya disimpan di `profiles.avatar_url` / `vendors.logo_url`. Jika kolom belum ada, backend mengembalikan `persisted: false` / `schemaWarning`, dan frontend memakai cadangan `localStorage` (`services/profile-media.js`). Perbaikannya ada di `database/fixes/20261219000000_profile_media.sql`.
+- Deteksi kemampuan skema di `backend/src/routes/api.js` memakai cache 60 detik agar migrasi baru terdeteksi tanpa redeploy.

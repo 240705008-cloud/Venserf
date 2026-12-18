@@ -87,31 +87,46 @@ function optionalPosition(value) {
 
 const VENDOR_CONTACT_COLUMNS = "whatsapp, contact_email, instagram, telegram, tiktok, website, logo_url";
 const CONVERSATION_COLUMNS = "id, customer_id, vendor_id, service_id, order_id, created_at, updated_at";
+const CONTACT_SCHEMA_WARNING = "Kolom kontak/logo vendor belum tersedia di database. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase SQL Editor.";
 
 // Database production belum selalu menjalankan migrasi social_features.
 // Deteksi sekali per proses agar endpoint publik tidak 502 hanya karena
 // kolom/tabel/RPC opsional belum tersedia.
+const SCHEMA_CACHE_MS = 60 * 1000;
+let schemaCapabilities = null;
+let schemaCapabilitiesCheckedAt = 0;
 let schemaCapabilitiesPromise = null;
 
+async function readSchemaCapabilities(client) {
+  const [logo, contact, images, review, rpc] = await Promise.all([
+    client.from("vendors").select("logo_url").limit(1),
+    client.from("vendors").select("contact_email").limit(1),
+    client.from("service_images").select("id").limit(1),
+    client.from("reviews").select("title").limit(1),
+    client.rpc("get_vendor_reviews", { p_vendor_id: 1 }),
+  ]);
+  return {
+    vendorLogo: !logo.error,
+    vendorContacts: !contact.error,
+    serviceImages: !images.error,
+    reviewDetails: !review.error,
+    reviewsRpc: !rpc.error,
+  };
+}
+
 async function getSchemaCapabilities(client) {
+  const isFresh = schemaCapabilities
+    && Date.now() - schemaCapabilitiesCheckedAt < SCHEMA_CACHE_MS;
+  if (isFresh) return schemaCapabilities;
   if (!schemaCapabilitiesPromise) {
-    schemaCapabilitiesPromise = Promise.all([
-      client.from("vendors").select("logo_url").limit(1),
-      client.from("vendors").select("contact_email").limit(1),
-      client.from("service_images").select("id").limit(1),
-      client.from("reviews").select("title").limit(1),
-      client.rpc("get_vendor_reviews", { p_vendor_id: 1 }),
-    ])
-      .then(([logo, contact, images, review, rpc]) => ({
-        vendorLogo: !logo.error,
-        vendorContacts: !contact.error,
-        serviceImages: !images.error,
-        reviewDetails: !review.error,
-        reviewsRpc: !rpc.error,
-      }))
-      .catch((error) => {
+    schemaCapabilitiesPromise = readSchemaCapabilities(client)
+      .then((caps) => {
+        schemaCapabilities = caps;
+        schemaCapabilitiesCheckedAt = Date.now();
+        return caps;
+      })
+      .finally(() => {
         schemaCapabilitiesPromise = null;
-        throw error;
       });
   }
   return schemaCapabilitiesPromise;
@@ -137,17 +152,25 @@ async function getVendorReviewRows(client, vendorId, caps) {
     const result = await client.rpc("get_vendor_reviews", { p_vendor_id: vendorId });
     if (!result.error) return result.data ?? [];
   }
-  const columns = `id, rating, comment, created_at${caps.reviewDetails ? ", title, image_url" : ""}`;
+  const columns = `id, rating, comment, created_at, order_id${caps.reviewDetails ? ", title, image_url" : ""}`;
   const rows = getDataOrThrow(await client
     .from("reviews")
     .select(columns)
     .eq("vendor_id", vendorId));
+  const orderIds = [...new Set(rows.map((row) => row.order_id).filter(Boolean))];
+  let owners = new Map();
+  if (orderIds.length) {
+    const orders = getDataOrThrow(await client
+      .from("event_orders").select("id, customer_id").in("id", orderIds));
+    owners = new Map(orders.map((order) => [order.id, order.customer_id]));
+  }
   return rows.map((row) => ({
     ...row,
     title: row.title ?? null,
     image_url: row.image_url ?? null,
-    customer_full_name: "Pengguna Venserf",
-    customer_avatar_url: null,
+    customer_id: owners.get(row.order_id) ?? null,
+    customer_full_name: row.customer_full_name ?? "Pengguna Venserf",
+    customer_avatar_url: row.customer_avatar_url ?? null,
   }));
 }
 
@@ -353,6 +376,7 @@ router.get("/reviews", asyncRoute(async (req, res) => {
     comment: row.comment ?? null,
     image_url: row.image_url ?? null,
     created_at: row.created_at,
+    customerId: row.customer_id ?? null,
     customer: {
       full_name: row.customer_full_name,
       avatar_url: row.customer_avatar_url ?? null,
@@ -444,12 +468,14 @@ protectedRouter.patch("/auth/avatar", requireAuth, asyncRoute(async (req, res) =
     .eq("id", req.user.id)
     .select("id, username, full_name, phone, address, bio, role, avatar_url")
     .maybeSingle();
+  const persisted = !result.error;
   if (result.error && !isMissingColumnError(result.error)) {
     throw result.error;
   }
   res.json({
     ...(result.data ?? req.profile),
     avatar_url: result.data?.avatar_url ?? avatarUrl,
+    persisted,
     email: req.user.email,
     email_confirmed: Boolean(req.user.email_confirmed_at),
   });
@@ -529,6 +555,21 @@ protectedRouter.get("/orders", requireAuth, requireRole("customer"), asyncRoute(
     .eq("customer_id", req.user.id)
     .order("created_at", { ascending: false });
   res.json(getDataOrThrow(result));
+}));
+
+protectedRouter.patch("/orders/:id/cancel", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
+  const orderId = requirePositiveInteger(req.params.id, "ID pesanan");
+  const result = await req.supabase
+    .from("event_orders")
+    .update({ status: "cancelled" })
+    .eq("id", orderId)
+    .eq("customer_id", req.user.id)
+    .in("status", ["draft", "waiting_confirmation", "waiting_payment", "paid", "confirmed"])
+    .select("id, status")
+    .maybeSingle();
+  const order = getDataOrThrow(result);
+  if (!order) throw new ApiError(409, "Pesanan tidak dapat dibatalkan pada status ini.");
+  res.json(order);
 }));
 
 protectedRouter.get("/quotations", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
@@ -798,10 +839,37 @@ protectedRouter.post("/reviews", requireAuth, requireRole("customer"), asyncRout
   res.status(201).json(getDataOrThrow(result));
 }));
 
+protectedRouter.patch("/reviews/:id", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
+  const reviewId = requirePositiveInteger(req.params.id, "ID ulasan");
+  const caps = await getSchemaCapabilities(req.supabase);
+  const payload = {
+    rating: requireRating(req.body?.rating),
+    comment: optionalText(req.body?.comment, "Komentar", 1000),
+  };
+  if (caps.reviewDetails) {
+    payload.title = optionalText(req.body?.title, "Judul ulasan", 120);
+    payload.image_url = optionalText(req.body?.image_url, "URL gambar", 1000);
+  }
+  const columns = `id, rating, comment${caps.reviewDetails ? ", title, image_url" : ""}`;
+  const result = await req.supabase
+    .from("reviews").update(payload).eq("id", reviewId).select(columns).maybeSingle();
+  const review = getDataOrThrow(result);
+  if (!review) throw new ApiError(404, "Ulasan tidak ditemukan atau bukan milik Anda.");
+  res.json(review);
+}));
+
+protectedRouter.delete("/reviews/:id", requireAuth, requireRole("customer"), asyncRoute(async (req, res) => {
+  const reviewId = requirePositiveInteger(req.params.id, "ID ulasan");
+  const result = await req.supabase
+    .from("reviews").delete().eq("id", reviewId).select("id").maybeSingle();
+  if (!getDataOrThrow(result)) throw new ApiError(404, "Ulasan tidak ditemukan atau bukan milik Anda.");
+  res.status(204).end();
+}));
+
 // Kanal kontak vendor dipakai kartu profil dan halaman publik vendor.
 protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
   const caps = await getSchemaCapabilities(req.supabase);
-  if (!caps.vendorContacts) return res.json(pickVendorContacts(null));
+  if (!caps.vendorContacts) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
   const result = await req.supabase
     .from("vendors")
     .select(VENDOR_CONTACT_COLUMNS)
@@ -812,7 +880,7 @@ protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyn
 
 protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
   const caps = await getSchemaCapabilities(req.supabase);
-  if (!caps.vendorContacts) return res.json(pickVendorContacts(null));
+  if (!caps.vendorContacts) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
   const input = req.body ?? {};
   const contacts = {
     whatsapp: optionalText(input.whatsapp, "WhatsApp", 200),

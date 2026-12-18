@@ -32,6 +32,10 @@ export async function getMyOrders() {
   return apiRequest("/orders");
 }
 
+export async function cancelMyOrder(orderId) {
+  return apiRequest(`/orders/${orderId}/cancel`, { method: "PATCH" });
+}
+
 export async function getMyQuotations() {
   return apiRequest("/quotations");
 }

@@ -17,6 +17,7 @@ import {
   setServiceStatus,
 } from "../services/marketplace.js";
 import { uploadImage } from "../services/media.js";
+import { cacheVendorLogo, getCachedVendorLogo } from "../services/profile-media.js";
 import {
   getServiceImages,
   getVendorContacts,
@@ -178,8 +179,9 @@ async function loadVendorExtras() {
     for (const field of ["whatsapp", "contact_email", "instagram", "telegram", "tiktok", "website"]) {
       if (profileForm.elements[field]) profileForm.elements[field].value = contacts[field] ?? "";
     }
-    currentLogoUrl = contacts.logo_url ?? null;
+    currentLogoUrl = contacts.logo_url ?? getCachedVendorLogo(currentVendor?.id);
     setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
+    if (contacts.schemaWarning) setStatus(contacts.schemaWarning, true);
   } catch (error) {
     setStatus(`Kontak vendor gagal dimuat: ${error.message}`, true);
   }
@@ -449,15 +451,18 @@ vendorLogoUploadButton.addEventListener("click", async () => {
   setStatus("Mengunggah logo vendor...");
   try {
     const logoUrl = await uploadImage(file, "vendor-logos");
-    const saved = await saveVendorContacts({ ...readContactValues(), logo_url: logoUrl });
-    currentLogoUrl = saved.logo_url ?? logoUrl;
-    setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
-    vendorLogoInput.value = "";
     if (!currentVendor) {
       const result = await getMyVendor();
       currentVendor = result.vendor;
     }
-    setStatus("Logo vendor berhasil diunggah dan disimpan.");
+    const saved = await saveVendorContacts({ ...readContactValues(), logo_url: logoUrl });
+    currentLogoUrl = saved.logo_url ?? logoUrl;
+    cacheVendorLogo(currentVendor?.id, currentLogoUrl);
+    setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);
+    vendorLogoInput.value = "";
+    setStatus(saved.schemaWarning
+      ? "Logo tampil di perangkat ini, tetapi kolom logo vendor di database belum tersedia. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase lalu unggah ulang."
+      : "Logo vendor berhasil diunggah dan disimpan.", Boolean(saved.schemaWarning));
   } catch (error) {
     setStatus(`Gagal menyimpan logo vendor: ${error.message}`, true);
   } finally {

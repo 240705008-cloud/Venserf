@@ -1,7 +1,9 @@
 import {
+  deleteReview,
   getReviews,
   getVendorDetail,
   submitReview,
+  updateReview,
 } from "../services/social.js";
 import { uploadImage } from "../services/media.js";
 import { contactLinks, createAvatar, openLightbox } from "./media.js";
@@ -83,7 +85,9 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError,
     const summary = average === null
       ? "Belum ada ulasan"
       : `★ ${average.toFixed(1)} · ${reviews.length} ulasan`;
-    const items = reviews.map((review) => `
+    const items = reviews.map((review) => {
+      const isOwn = profile?.role === "customer" && profile.id && review.customerId === profile.id;
+      return `
       <article class="review-item">
         ${createAvatarOuter(review.customer?.avatar_url, review.customer?.full_name)}
         <div class="review-item-body">
@@ -95,9 +99,16 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError,
           ${review.title ? `<p><strong>${escapeHtml(review.title)}</strong></p>` : ""}
           ${review.comment ? `<p>${escapeHtml(review.comment)}</p>` : ""}
           ${review.image_url ? `<img class="review-photo" src="${review.image_url}" alt="Foto hasil acara" />` : ""}
+          ${isOwn ? `
+            <div class="review-actions">
+              <button type="button" class="text-button" data-review-edit="${review.id}">Ubah</button>
+              <button type="button" class="text-button" data-review-delete="${review.id}">Hapus</button>
+            </div>
+          ` : ""}
         </div>
       </article>
-    `).join("");
+    `;
+    }).join("");
     const form = profile?.role === "customer"
       ? `
         <form class="review-form" id="vendorReviewForm">
@@ -181,16 +192,128 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError,
           comment: String(data.get("comment")).trim() || null,
           image_url: imageUrl,
         });
-        const reviews = await getReviews(vendor.id);
-        const profile = await getProfile();
-        body.innerHTML = renderBody(vendor, reviews, profile);
-        bindGallery(vendor);
-        bindReviewForm(vendor);
+        await refreshReviews();
       } catch (error) {
         report(error);
       } finally {
         submitButton.disabled = false;
       }
+    });
+  }
+
+  let activeVendor = null;
+  let activeReviews = [];
+
+  function openReviewEditor(button) {
+    const reviewId = Number(button.dataset.reviewEdit);
+    const review = activeReviews.find((item) => item.id === reviewId);
+    if (!review) return;
+    const article = button.closest(".review-item");
+    const content = article.querySelector(".review-item-body");
+    content.innerHTML = `
+      <form class="review-form review-edit-form">
+        <h4>Ubah ulasan</h4>
+        <label>Rating<select name="rating">
+          ${[5, 4, 3, 2, 1].map((value) => `<option value="${value}" ${value === Number(review.rating) ? "selected" : ""}>${value} bintang</option>`).join("")}
+        </select></label>
+        <label>Judul ulasan<input name="title" maxlength="120" value="${escapeHtml(review.title ?? "")}" /></label>
+        <label>Komentar<textarea name="comment" rows="3" maxlength="1000">${escapeHtml(review.comment ?? "")}</textarea></label>
+        <div class="admin-actions">
+          <button class="primary-button" type="submit">Simpan perubahan</button>
+          <button type="button" class="text-button" data-review-cancel>Batal</button>
+        </div>
+      </form>
+    `;
+    content.querySelector("[data-review-cancel]").addEventListener("click", () => {
+      content.innerHTML = reviewMarkup(review, true);
+      bindReviewActions();
+    });
+    content.querySelector("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      try {
+        await updateReview(reviewId, {
+          rating: Number(data.get("rating")),
+          title: String(data.get("title")).trim() || null,
+          comment: String(data.get("comment")).trim() || null,
+        });
+        await refreshReviews();
+      } catch (error) {
+        report(error);
+        submitButton.disabled = false;
+      }
+    });
+  }
+
+  function reviewMarkup(review, isOwn) {
+    return `
+      <div class="review-item-head">
+        <strong>${escapeHtml(review.customer?.full_name ?? "Pengguna Venserf")}</strong>
+        <span class="review-stars">${stars(review.rating)}</span>
+        <time>${new Date(review.created_at).toLocaleDateString("id-ID")}</time>
+      </div>
+      ${review.title ? `<p><strong>${escapeHtml(review.title)}</strong></p>` : ""}
+      ${review.comment ? `<p>${escapeHtml(review.comment)}</p>` : ""}
+      ${review.image_url ? `<img class="review-photo" src="${review.image_url}" alt="Foto hasil acara" />` : ""}
+      ${isOwn ? `
+        <div class="review-actions">
+          <button type="button" class="text-button" data-review-edit="${review.id}">Ubah</button>
+          <button type="button" class="text-button" data-review-delete="${review.id}">Hapus</button>
+        </div>
+      ` : ""}
+    `;
+  }
+
+  async function refreshReviews() {
+    if (!activeVendor) return;
+    const [reviews, profile] = await Promise.all([getReviews(activeVendor.id), getProfile()]);
+    activeReviews = reviews;
+    body.innerHTML = renderBody(activeVendor, reviews, profile);
+    bindVendorBody(activeVendor);
+  }
+
+  function bindReviewActions() {
+    body.querySelectorAll("[data-review-delete]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        if (!window.confirm("Hapus ulasan ini?")) return;
+        try {
+          await deleteReview(Number(button.dataset.reviewDelete));
+          await refreshReviews();
+        } catch (error) {
+          report(error);
+        }
+      });
+    });
+    body.querySelectorAll("[data-review-edit]").forEach((button) => {
+      button.addEventListener("click", () => openReviewEditor(button));
+    });
+  }
+
+  function bindVendorBody(vendor) {
+    bindGallery(vendor);
+    bindReviewForm(vendor);
+    bindReviewActions();
+    body.querySelector("#vendorChatButton")?.addEventListener("click", () => {
+      closeDetail();
+      openChat({ vendorId: vendor.id, vendorName: vendor.name });
+    });
+    body.querySelectorAll("[data-add-service]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const service = (vendor.services ?? []).find((item) => item.id === Number(button.dataset.addService));
+        if (service && onAddToCart) onAddToCart(vendor, service);
+      });
+    });
+    body.querySelectorAll("[data-chat-service]").forEach((button) => {
+      button.addEventListener("click", () => {
+        closeDetail();
+        openChat({
+          vendorId: vendor.id,
+          vendorName: vendor.name,
+          serviceId: Number(button.dataset.chatService),
+        });
+      });
     });
   }
 
@@ -236,29 +359,10 @@ export function createVendorDialog({ getProfile, openChat, onAddToCart, onError,
         getReviews(vendorId),
         getProfile(),
       ]);
+      activeVendor = vendor;
+      activeReviews = reviews;
       body.innerHTML = renderBody(vendor, reviews, profile);
-      bindGallery(vendor);
-      bindReviewForm(vendor);
-      body.querySelector("#vendorChatButton").addEventListener("click", () => {
-        closeDetail();
-        openChat({ vendorId: vendor.id, vendorName: vendor.name });
-      });
-      body.querySelectorAll("[data-add-service]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const service = (vendor.services ?? []).find((item) => item.id === Number(button.dataset.addService));
-          if (service && onAddToCart) onAddToCart(vendor, service);
-        });
-      });
-      body.querySelectorAll("[data-chat-service]").forEach((button) => {
-        button.addEventListener("click", () => {
-          closeDetail();
-          openChat({
-            vendorId: vendor.id,
-            vendorName: vendor.name,
-            serviceId: Number(button.dataset.chatService),
-          });
-        });
-      });
+      bindVendorBody(vendor);
     } catch (error) {
       body.innerHTML = `<p class="vendor-message vendor-error">Detail vendor gagal dimuat: ${escapeHtml(error.message)}</p>`;
       report(error);

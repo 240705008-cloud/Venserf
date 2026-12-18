@@ -21,10 +21,18 @@ Venserf/
 - Auth + Database: Supabase (PostgreSQL, Auth, RLS)
 - Deploy: Vercel (frontend + API dalam satu project)
 
+## Fitur utama
+
+- Katalog vendor dengan pencarian dan filter kategori/tanggal/lokasi, halaman detail vendor, galeri foto, dan favorit.
+- Keranjang acara, pemesanan berbasis slot ketersediaan, RFQ + penawaran vendor, dan chat dalam platform.
+- Dashboard vendor: CRUD profil bisnis, layanan & harga, slot jadwal, galeri foto, kanal kontak, dan logo.
+- Akun pelanggan: profil & foto profil, pesanan (bisa dibatalkan sebelum diproses), penawaran, dan ulasan (bisa diubah/dihapus).
+- Autentikasi dan data memakai Supabase dengan RLS; tidak memakai `service_role`.
+
 ## Setup Supabase
 
 1. Buat project Supabase.
-2. Jalankan semua file di `database/migrations` **berurutan** lewat SQL Editor (termasuk `20261217000000_profile_insert_policy.sql` untuk perbaikan auto-create profil).
+2. Jalankan semua file di `database/migrations` **berurutan** lewat SQL Editor (termasuk `20261217000000_profile_insert_policy.sql` untuk perbaikan auto-create profil), lalu jalankan `database/fixes/20261219000000_profile_media.sql` untuk kolom foto profil/logo, bucket Storage, dan policy CRUD tambahan.
 3. Ambil **Project URL** dan **Publishable key** (anon/publishable), bukan `service_role`.
 4. Di Supabase Auth > URL Configuration, tambahkan redirect URL:
    - `http://localhost:5173/account.html` (lokal)
@@ -104,3 +112,5 @@ Catatan:
   - Vercel → Deployments → pilih deployment terakhir → **Redeploy** (centang *Use existing build cache* = OFF)
 - Kalau daftar muncul **User already registered**, cukup **Login** dengan email + kata sandi yang sama. Kode terbaru juga otomatis mencoba login saat hal ini terjadi.
 - Kalau login bilang **Email belum diverifikasi**, matikan `Confirm email` di Supabase project yang dipakai Vercel, lalu hapus akun uji lama di `Authentication > Users` dan daftar ulang.
+- Kalau **foto profil/logo vendor tidak berubah** setelah diunggah, kemungkinan kolom `avatar_url`/`logo_url` atau bucket `venserf-media` belum ada di Supabase. Jalankan `database/fixes/20261219000000_profile_media.sql` di SQL Editor, lalu unggah ulang. Aplikasi menyimpan cadangan URL di browser untuk akun yang sedang login, tetapi foto baru tampil untuk pengguna lain hanya jika tersimpan di Supabase.
+- Deteksi skema di backend diperbarui setiap 60 detik, jadi setelah menjalankan SQL tidak perlu langsung redeploy agar perubahan kolom terdeteksi.

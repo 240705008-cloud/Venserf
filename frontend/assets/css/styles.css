@@ -912,6 +912,9 @@ footer > span { color: #989f9b; font-size: 12px; }
 .review-item p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .review-item img { max-width: 100%; max-height: 180px; border-radius: 6px; margin-top: 8px; cursor: zoom-in; }
 .review-form { display: grid; gap: 10px; margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdfa; }
+.review-actions { display: flex; gap: 6px; margin-top: 8px; }
+.review-edit-form { margin-top: 4px; }
+.review-edit-form select { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); }
 .star-picker { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
 .star-picker input { position: absolute; opacity: 0; }
 .star-picker label { cursor: pointer; color: #cbd1cc; font-size: 26px; line-height: 1; }
