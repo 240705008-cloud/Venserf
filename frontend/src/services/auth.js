@@ -2,6 +2,8 @@ import { supabase } from "../lib/supabase.js";
 import { apiRequest } from "../lib/api.js";
 import { cacheAvatar, getCachedAvatar } from "./profile-media.js";
 
+const INLINE_MEDIA = /^data:image\//i;
+
 function getClient() {
   if (!supabase) {
     throw new Error("Supabase belum dikonfigurasi. Isi variabel VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY.");
@@ -19,13 +21,27 @@ function profileFromSession(user) {
     phone: metadata.phone ?? null,
     address: metadata.address ?? null,
     bio: metadata.bio ?? null,
-    avatar_url: metadata.avatar_url ?? null,
-    vendor_logo_url: metadata.vendor_logo_url ?? null,
+    avatar_url: INLINE_MEDIA.test(metadata.avatar_url ?? "") ? null : metadata.avatar_url ?? null,
+    vendor_logo_url: INLINE_MEDIA.test(metadata.vendor_logo_url ?? "") ? null : metadata.vendor_logo_url ?? null,
     role: metadata.role === "vendor" ? "vendor" : "customer",
     email: user.email,
     email_confirmed: Boolean(user.email_confirmed_at),
     vendor_signup: metadata.role === "vendor" ? (metadata.vendor_signup ?? null) : null,
   };
+}
+
+// Versi sebelumnya sempat menyimpan data URL di metadata. Metadata ikut masuk
+// JWT dan bisa membuat token terlalu besar, jadi bersihkan saat akun dibuka.
+async function clearInlineMetadata(user) {
+  const metadata = user?.user_metadata ?? {};
+  for (const field of ["avatar_url", "vendor_logo_url"]) {
+    if (!INLINE_MEDIA.test(metadata[field] ?? "")) continue;
+    try {
+      await updateUserMedia(field, null);
+    } catch (error) {
+      console.warn(`Gagal membersihkan metadata ${field}:`, error);
+    }
+  }
 }
 
 export async function getCurrentProfile() {
@@ -35,8 +51,11 @@ export async function getCurrentProfile() {
   if (!sessionData.session) return null;
 
   const userId = sessionData.session.user.id;
+  await clearInlineMetadata(sessionData.session.user);
   try {
     const profile = await apiRequest("/auth/me");
+    if (INLINE_MEDIA.test(profile.avatar_url ?? "")) profile.avatar_url = null;
+    if (INLINE_MEDIA.test(profile.vendor_logo_url ?? "")) profile.vendor_logo_url = null;
     if (!profile.avatar_url) {
       const cached = getCachedAvatar(userId);
       if (cached) profile.avatar_url = cached;
@@ -156,7 +175,7 @@ export async function updateCurrentProfile(profile) {
   // Simpan juga di metadata akun supaya perubahan tetap terbaca walau kolom
   // opsional di tabel profiles belum tersedia di database produksi.
   const metadata = {};
-  for (const field of ["username", "full_name", "phone", "address", "bio", "avatar_url", "vendor_logo_url"]) {
+  for (const field of ["username", "full_name", "phone", "address", "bio"]) {
     if (Object.prototype.hasOwnProperty.call(profile, field)) {
       metadata[field] = profile[field] ?? null;
     }
@@ -168,8 +187,8 @@ export async function updateCurrentProfile(profile) {
   return apiRequest("/auth/profile", { method: "PUT", body: profile });
 }
 
-// Metadata akun Supabase dipakai sebagai penyimpanan cadangan foto. Tidak
-// memerlukan kolom baru di tabel profiles maupun bucket Storage.
+// URL publik hasil unggahan Storage disimpan juga di metadata akun.
+// Data URL sengaja tidak disimpan di sini karena ikut masuk JWT Supabase.
 export async function updateUserMedia(field, value) {
   const { data, error } = await getClient().auth.updateUser({
     data: { [field]: value ?? null },
@@ -178,9 +197,12 @@ export async function updateUserMedia(field, value) {
   return data?.user?.id ?? null;
 }
 
-export async function updateCurrentAvatar(avatarUrl) {
-  const userId = await updateUserMedia("avatar_url", avatarUrl);
-  cacheAvatar(userId, avatarUrl ?? null);
+export async function updateCurrentAvatar(avatarUrl, { syncMetadata = true } = {}) {
+  // Data URL gambar sengaja tidak disimpan di user_metadata: metadata ikut
+  // masuk JWT Supabase dan bisa membuat token terlalu besar.
+  let userId = null;
+  if (syncMetadata) userId = await updateUserMedia("avatar_url", avatarUrl);
+  if (userId) cacheAvatar(userId, avatarUrl ?? null);
   try {
     return await apiRequest("/auth/avatar", {
       method: "PATCH",

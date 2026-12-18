@@ -92,9 +92,15 @@ function optionalPosition(value) {
   return position;
 }
 
-const VENDOR_CONTACT_COLUMNS = "whatsapp, contact_email, instagram, telegram, tiktok, website, logo_url";
+const VENDOR_CONTACT_COLUMNS = ["whatsapp", "contact_email", "instagram", "telegram", "tiktok", "website"];
 const CONVERSATION_COLUMNS = "id, customer_id, vendor_id, service_id, order_id, created_at, updated_at";
 const CONTACT_SCHEMA_WARNING = "Kolom kontak/logo vendor belum tersedia di database. Jalankan database/fixes/20261219000000_profile_media.sql di Supabase SQL Editor.";
+
+// Prod kadang punya kolom kontak tanpa kolom logo (atau sebaliknya).
+function vendorContactColumns(caps) {
+  return [...(caps.vendorContacts ? VENDOR_CONTACT_COLUMNS : []), ...(caps.vendorLogo ? ["logo_url"] : [])].join(", ");
+}
+const FULL_VENDOR_CONTACT_COLUMNS = vendorContactColumns({ vendorContacts: true, vendorLogo: true });
 
 // Database production belum selalu menjalankan migrasi social_features.
 // Deteksi sekali per proses agar endpoint publik tidak 502 hanya karena
@@ -302,7 +308,8 @@ router.get("/vendors/:id", asyncRoute(async (req, res) => {
   const client = createSupabaseClient();
   const caps = await getSchemaCapabilities(client);
   const vendorId = requirePositiveInteger(req.params.id, "ID vendor");
-  const contactColumns = caps.vendorContacts ? `, ${VENDOR_CONTACT_COLUMNS}` : "";
+  const availableContactColumns = vendorContactColumns(caps);
+  const contactColumns = availableContactColumns ? `, ${availableContactColumns}` : "";
   const vendor = getDataOrThrow(await client
     .from("vendors")
     .select(`id, name, category_id, location, description, phone, is_verified, is_active${contactColumns}, service_categories(name)`)
@@ -891,28 +898,31 @@ protectedRouter.delete("/reviews/:id", requireAuth, requireRole("customer"), asy
 // Kanal kontak vendor dipakai kartu profil dan halaman publik vendor.
 protectedRouter.get("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
   const caps = await getSchemaCapabilities(req.supabase);
-  if (!caps.vendorContacts) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
+  const columns = vendorContactColumns(caps);
+  if (!columns) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
   const result = await req.supabase
     .from("vendors")
-    .select(VENDOR_CONTACT_COLUMNS)
+    .select(columns)
     .eq("owner_id", req.user.id)
     .maybeSingle();
-  res.json(pickVendorContacts(getDataOrThrow(result)));
+  res.json({ ...pickVendorContacts(getDataOrThrow(result)), ...(columns !== FULL_VENDOR_CONTACT_COLUMNS ? { schemaWarning: CONTACT_SCHEMA_WARNING } : {}) });
 }));
 
 protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {
   const caps = await getSchemaCapabilities(req.supabase);
-  if (!caps.vendorContacts) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
+  const columns = vendorContactColumns(caps);
+  if (!columns) return res.json({ ...pickVendorContacts(null), schemaWarning: CONTACT_SCHEMA_WARNING });
   const input = req.body ?? {};
-  const contacts = {
+  const contacts = caps.vendorContacts ? {
     whatsapp: optionalText(input.whatsapp, "WhatsApp", 200),
     contact_email: optionalText(input.contact_email, "Email kontak", 200),
     instagram: optionalText(input.instagram, "Instagram", 200),
     telegram: optionalText(input.telegram, "Telegram", 200),
     tiktok: optionalText(input.tiktok, "Tiktok", 200),
     website: optionalText(input.website, "Situs web", 200),
-    logo_url: optionalText(input.logo_url, "URL logo", 1000),
-  };
+  } : {};
+  // Data URL hasil fallback Storage boleh besar, jadi pakai validator gambar.
+  if (caps.vendorLogo) contacts.logo_url = optionalUrl(input.logo_url, "URL logo");
 
   const existing = getDataOrThrow(await req.supabase
     .from("vendors").select("id").eq("owner_id", req.user.id).maybeSingle());
@@ -924,7 +934,7 @@ protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyn
       .update(contacts)
       .eq("id", existing.id)
       .eq("owner_id", req.user.id)
-      .select(VENDOR_CONTACT_COLUMNS)
+      .select(columns)
       .single();
   } else {
     // Belum punya vendor: buat profil minimum agar kontak bisa disimpan.
@@ -940,10 +950,10 @@ protectedRouter.put("/vendor/contacts", requireAuth, requireRole("vendor"), asyn
         category_id: category.id,
         location: (req.profile?.address || "-").slice(0, 160),
       })
-      .select(VENDOR_CONTACT_COLUMNS)
+      .select(columns)
       .single();
   }
-  res.json(pickVendorContacts(getDataOrThrow(result)));
+  res.json({ ...pickVendorContacts(getDataOrThrow(result)), ...(columns !== FULL_VENDOR_CONTACT_COLUMNS ? { schemaWarning: CONTACT_SCHEMA_WARNING } : {}) });
 }));
 
 protectedRouter.get("/vendor/services/:id/images", requireAuth, requireRole("vendor"), asyncRoute(async (req, res) => {

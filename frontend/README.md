@@ -32,5 +32,5 @@ Build: `npm --prefix frontend run build` → `frontend/dist`.
 - CSS ada di `assets/css/styles.css`; tidak ada CSS per halaman.
 - Scrollbar disembunyikan secara global, tetapi scrolling tetap berfungsi.
 - Tombol kembali memakai `.back-button` agar tetap tampil di layar kecil (`.view-all` sengaja disembunyikan di mobile).
-- Saat bucket `venserf-media` belum ada, `uploadImageWithFallback` mengecilkan gambar menjadi data URL, lalu `auth.updateUser` menyimpannya di `user_metadata.avatar_url` / `user_metadata.vendor_logo_url` dan `localStorage` (`venserf:*`). Foto tetap tampil untuk pemilik akun, tetapi publik baru melihatnya setelah SQL perbaikan media dijalankan.
+- Saat bucket `venserf-media` belum ada, `uploadImageWithFallback` mengecilkan gambar menjadi data URL lalu menyimpannya di `localStorage` (`venserf:*`) agar tetap tampil untuk pemilik akun di perangkat tersebut. Data URL tidak disimpan di `user_metadata` karena metadata ikut masuk JWT Supabase. Foto baru tampil untuk publik setelah bucket/kolom dibuat lewat SQL perbaikan media.
 - Pelanggan bisa membatalkan pesanan dari halaman akun serta mengubah/menghapus ulasannya di halaman detail vendor.

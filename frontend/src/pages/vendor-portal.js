@@ -430,10 +430,16 @@ profileForm.addEventListener("submit", async (event) => {
   };
   try {
     await saveMyVendor(currentVendor?.id, vendor);
-    await saveVendorContacts({ ...readContactValues(), logo_url: currentLogoUrl });
+    const contactPayload = readContactValues();
+    if (currentLogoUrl && !/^data:image\//i.test(currentLogoUrl)) {
+      contactPayload.logo_url = currentLogoUrl;
+    }
+    await saveVendorContacts(contactPayload);
     const result = await getMyVendor();
     currentVendor = result.vendor;
-    setStatus("Profil dan kontak vendor tersimpan.");
+    setStatus(/^data:image\//i.test(currentLogoUrl ?? "")
+      ? "Profil dan kontak tersimpan. Logo masih tersimpan di perangkat ini sampai SQL media dijalankan."
+      : "Profil dan kontak vendor tersimpan.");
     await refreshVendorData();
   } catch (error) {
     setStatus(`Gagal menyimpan profil: ${error.message}`, true);
@@ -460,9 +466,14 @@ vendorLogoUploadButton.addEventListener("click", async () => {
       const result = await getMyVendor();
       currentVendor = result.vendor;
     }
-    const saved = await saveVendorContacts({ ...readContactValues(), logo_url: logoUrl });
-    await updateUserMedia("vendor_logo_url", logoUrl);
-    if (currentProfile) currentProfile.vendor_logo_url = logoUrl;
+    const contactPayload = readContactValues();
+    // Data URL terlalu besar untuk kolom database; cukup disimpan di browser.
+    if (storagePersisted) contactPayload.logo_url = logoUrl;
+    const saved = await saveVendorContacts(contactPayload);
+    if (storagePersisted) {
+      await updateUserMedia("vendor_logo_url", logoUrl);
+      if (currentProfile) currentProfile.vendor_logo_url = logoUrl;
+    }
     currentLogoUrl = logoUrl;
     cacheVendorLogo(currentVendor?.id, currentLogoUrl);
     setPreview(vendorLogoPreview, currentLogoUrl, currentVendor?.name);

@@ -27,7 +27,7 @@ import {
 import { getVendorContacts } from "../services/social.js";
 import { restoreFavoriteVendorIds } from "../services/favorites.js";
 import { uploadImageWithFallback } from "../services/media.js";
-import { getCachedVendorLogo } from "../services/profile-media.js";
+import { cacheAvatar, getCachedVendorLogo } from "../services/profile-media.js";
 import { createChat } from "../ui/chat.js";
 
 const authCard = document.querySelector("#authCard");
@@ -399,7 +399,10 @@ avatarUploadButton.addEventListener("click", async () => {
   profileStatus.textContent = "Mengunggah foto profil...";
   try {
     const { url: avatarUrl, persisted: storagePersisted } = await uploadImageWithFallback(file, "avatars");
-    const updated = await updateCurrentAvatar(avatarUrl);
+    const updated = storagePersisted
+      ? await updateCurrentAvatar(avatarUrl)
+      : { avatar_url: avatarUrl, persisted: false };
+    if (!storagePersisted) cacheAvatar(activeProfile?.id, avatarUrl);
     activeProfile = { ...(activeProfile ?? {}), ...updated, avatar_url: avatarUrl };
     displayProfile(activeProfile);
     avatarInput.value = "";
